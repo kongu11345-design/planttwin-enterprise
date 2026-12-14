@@ -80,6 +80,14 @@ Measured against a live `uvicorn` instance, not asserted:
 | Upload | vector PDF ingested (3 pages, 23 extractions); non-PDF rejected `400` |
 | Persistence | extraction correction, finding status change, 3D mapping all persist and write `AuditLog` rows |
 | Frontend | `tsc --noEmit` clean, `vite build` succeeds, 4 vitest tests pass |
+| Browser | headless Chrome loaded all 15 routes: 0 console errors, 0 page errors, WebGL canvas present on `/plant` |
+
+## Screenshots
+
+Captured from the built bundle against the live API, committed in `docs/screenshots/`:
+
+`landing` · `login` · `dashboard` · `plant` · `pid` · `registers` · `library` · `thread` ·
+`agents` · `audit` · `revisions` · `simulator` · `reports` · `operations` · `settings`
 
 ## Docker
 
@@ -87,6 +95,11 @@ Measured against a live `uvicorn` instance, not asserted:
 docker compose up --build
 # web http://localhost:5173, api http://localhost:8000/docs
 ```
+
+The Dockerfile, `docker-compose.yml`, `apps/api/Dockerfile` (with `HEALTHCHECK`) and
+`apps/web/Dockerfile` + `nginx.conf` are authored and wired; the image build itself was
+**not executed on this workstation** because Docker is not installed there. CI runs the
+compose build on every push.
 
 ## Environment
 
