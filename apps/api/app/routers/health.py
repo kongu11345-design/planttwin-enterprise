@@ -20,7 +20,7 @@ def health(db: Session = Depends(get_db)):
     except Exception:
         db_status = "error"
     return HealthOut(status="ok" if db_status == "ok" else "degraded",
-                     database=db_status, llm_enabled=settings.llm_enabled, version="2.0.0")
+                     database=db_status, llm_enabled=settings.llm_enabled, version="3.0.0")
 
 
 @router.get("/ops/metrics")

@@ -237,3 +237,135 @@ class MetricSample(Base):
     unit: Mapped[str] = mapped_column(String(20), default="")
     context: Mapped[str] = mapped_column(String(200), default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+# ---------------------------------------------------------------------------
+# v3.0 — twin, commissioning and operator-workspace tables
+# ---------------------------------------------------------------------------
+class SimRun(Base):
+    """One simulation run. Every trace, alarm and investigation points here."""
+    __tablename__ = "sim_runs"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    run_id: Mapped[str] = mapped_column(String(40), unique=True, index=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id"), index=True)
+    scenario: Mapped[str] = mapped_column(String(60), default="normal")
+    status: Mapped[str] = mapped_column(String(30), default="running")
+    dt_seconds: Mapped[float] = mapped_column(Float, default=1.0)
+    steps: Mapped[int] = mapped_column(Integer, default=0)
+    sim_time_s: Mapped[float] = mapped_column(Float, default=0.0)
+    alarm_count: Mapped[int] = mapped_column(Integer, default=0)
+    final_state: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    actor: Mapped[str] = mapped_column(String(120), default="web.operator")
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class FaultInvestigation(Base):
+    __tablename__ = "fault_investigations"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id"), index=True)
+    run_id: Mapped[str] = mapped_column(String(40), index=True)
+    scenario: Mapped[str] = mapped_column(String(60))
+    first_out: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    symptoms: Mapped[list | None] = mapped_column(JSON, nullable=True)
+    candidates: Mapped[list | None] = mapped_column(JSON, nullable=True)
+    checklist: Mapped[list | None] = mapped_column(JSON, nullable=True)
+    timeline: Mapped[list | None] = mapped_column(JSON, nullable=True)
+    reasoning_mode: Mapped[str] = mapped_column(String(30), default="deterministic")
+    llm_enabled: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class LoopConfig(Base):
+    """A saved tuning candidate, so an A/B comparison survives a reload."""
+    __tablename__ = "loop_configs"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id"), index=True)
+    loop_tag: Mapped[str] = mapped_column(String(40), index=True)
+    label: Mapped[str] = mapped_column(String(80), default="candidate")
+    kp: Mapped[float] = mapped_column(Float, default=1.0)
+    ki: Mapped[float] = mapped_column(Float, default=0.1)
+    kd: Mapped[float] = mapped_column(Float, default=0.0)
+    setpoint: Mapped[float] = mapped_column(Float, default=0.0)
+    out_min: Mapped[float] = mapped_column(Float, default=0.0)
+    out_max: Mapped[float] = mapped_column(Float, default=100.0)
+    direct: Mapped[bool] = mapped_column(Boolean, default=True)
+    metrics: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class CommissioningRun(Base):
+    __tablename__ = "commissioning_runs"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id"), index=True)
+    kind: Mapped[str] = mapped_column(String(40))          # fat | sat | stroke | pump | loop_check | calibration
+    target: Mapped[str] = mapped_column(String(80), default="")
+    result: Mapped[str] = mapped_column(String(20), default="")
+    payload: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    actor: Mapped[str] = mapped_column(String(120), default="web.operator")
+    simulated: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class CalibrationRecord(Base):
+    __tablename__ = "calibration_records"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id"), index=True)
+    tag: Mapped[str] = mapped_column(String(40), index=True)
+    phase: Mapped[str] = mapped_column(String(20), default="as-found")
+    certificate: Mapped[str] = mapped_column(String(60), default="")
+    max_error_pct: Mapped[float] = mapped_column(Float, default=0.0)
+    tolerance_pct: Mapped[float] = mapped_column(Float, default=0.5)
+    result: Mapped[str] = mapped_column(String(20), default="PASS")
+    points: Mapped[list | None] = mapped_column(JSON, nullable=True)
+    performed_by: Mapped[str] = mapped_column(String(120), default="web.operator")
+    performed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class WorkOrder(Base):
+    __tablename__ = "work_orders"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id"), index=True)
+    code: Mapped[str] = mapped_column(String(40), index=True)
+    title: Mapped[str] = mapped_column(String(200))
+    equipment_tag: Mapped[str] = mapped_column(String(40), default="")
+    priority: Mapped[str] = mapped_column(String(20), default="routine")
+    status: Mapped[str] = mapped_column(String(20), default="open")
+    description: Mapped[str] = mapped_column(Text, default="")
+    source: Mapped[str] = mapped_column(String(60), default="manual")
+    created_by: Mapped[str] = mapped_column(String(120), default="web.operator")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class PunchItem(Base):
+    __tablename__ = "punch_items"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id"), index=True)
+    code: Mapped[str] = mapped_column(String(40))
+    description: Mapped[str] = mapped_column(Text)
+    severity: Mapped[str] = mapped_column(String(4), default="B")
+    source: Mapped[str] = mapped_column(String(80), default="acceptance suite")
+    status: Mapped[str] = mapped_column(String(20), default="open")
+    owner: Mapped[str] = mapped_column(String(120), default="engineering")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class TrainingProgress(Base):
+    __tablename__ = "training_progress"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id"), index=True)
+    operator: Mapped[str] = mapped_column(String(120), default="web.operator")
+    level: Mapped[int] = mapped_column(Integer, default=1)
+    name: Mapped[str] = mapped_column(String(120))
+    status: Mapped[str] = mapped_column(String(20), default="locked")
+    score: Mapped[float] = mapped_column(Float, default=0.0)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

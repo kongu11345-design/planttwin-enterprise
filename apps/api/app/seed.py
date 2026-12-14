@@ -31,30 +31,39 @@ SAMPLE = ROOT / "sample-data"
 REGISTER = [
     ("TK-101", "equipment", "Storage Tank", "Raw water storage tank", "TK-101", None, ""),
     ("P-101A", "equipment", "Centrifugal Pump", "Raw water pump A", "P-101A", "grundfos-cr", "DI-01"),
-    ("P-101B", "equipment", "Centrifugal Pump", "Raw water pump B", "P-101B", "grundfos-cr", "DI-02"),
+    ("P-101B", "equipment", "Centrifugal Pump", "Raw water pump B", "P-101B", "grundfos-cr", "DI-03"),
     ("ST-101", "equipment", "Pipeline Strainer", "Pipeline strainer", "ST-101", None, ""),
-    ("PT-101", "instrument", "Pressure Transmitter", "Raw water discharge pressure", "PT-101", "eh-cerabar-pmp71", "AI-01"),
+    ("PT-101", "instrument", "Pressure Transmitter", "Raw water discharge pressure", "PT-101", "eh-cerabar-pmp71", "AI-05"),
     ("PI-101", "instrument", "Pressure Indicator", "Pump discharge pressure gauge", None, None, ""),
-    ("FT-101", "instrument", "Electromagnetic Flowmeter", "Raw water flow to filter", "FT-101", "eh-promag-w400", "AI-02"),
+    ("FT-101", "instrument", "Electromagnetic Flowmeter", "Raw water flow to filter", "FT-101", "eh-promag-w400", "AI-01"),
     ("NRV-101", "equipment", "Non-Return Valve", "Pump non-return valve", "NRV-101", None, ""),
     ("FV-101", "equipment", "Isolation Valve", "Pump discharge isolation valve", "FV-101", None, ""),
     ("FLT-101", "equipment", "Filter Vessel", "Sand filtration vessel", "FLT-101", None, ""),
     ("FCV-101", "instrument", "Flow Control Valve", "Filter inlet flow control valve", "FCV-101", "samson-3241", "AO-01"),
     ("FV-102", "equipment", "Isolation Valve", "Filter bypass isolation valve", "FV-102", None, ""),
-    ("FT-102", "instrument", "Electromagnetic Flowmeter", "Filter outlet flow", "FT-102", "siemens-sitrans-f-mag", "AI-03"),
-    ("DPT-101", "instrument", "Differential Pressure Transmitter", "Filter differential pressure", "DPT-101", "yokogawa-eja110e", "AI-04"),
+    ("FT-102", "instrument", "Electromagnetic Flowmeter", "Filter outlet flow", "FT-102", "siemens-sitrans-f-mag", "AI-09"),
+    ("DPT-101", "instrument", "Differential Pressure Transmitter", "Filter differential pressure", "DPT-101", "yokogawa-eja110e", "AI-06"),
     ("PI-102", "instrument", "Pressure Indicator", "Filter outlet pressure gauge", None, None, ""),
     ("TK-201", "equipment", "Chemical Storage Tank", "Chemical storage tank", "TK-201", None, ""),
-    ("LT-201", "instrument", "Level Transmitter", "Chemical tank level", "LT-201", "eh-level-mp", "AI-05"),
-    ("DP-201", "equipment", "Metering Pump", "Chemical metering pump", "DP-201", None, "AO-02"),
-    ("FT-201", "instrument", "Electromagnetic Flowmeter", "Chemical dosing flow", "FT-201", "siemens-sitrans-f-mag", "AI-06"),
+    ("LT-201", "instrument", "Level Transmitter", "Chemical tank level", "LT-201", "eh-level-mp", "AI-04"),
+    ("DP-201", "equipment", "Metering Pump", "Chemical metering pump", "DP-201", None, "AO-06"),
+    ("FT-201", "instrument", "Electromagnetic Flowmeter", "Chemical dosing flow", "FT-201", "siemens-sitrans-f-mag", "AI-10"),
     ("NRV-201", "equipment", "Non-Return Valve", "Chemical injection non-return valve", "NRV-201", None, ""),
     ("TK-102", "equipment", "Storage Tank", "Treated water storage tank", "TK-102", None, ""),
-    ("LT-102", "instrument", "Level Transmitter", "Treated water tank level", "LT-102", "eh-level-mp", "AI-07"),
-    ("P-102", "equipment", "Centrifugal Pump", "Treated water distribution pump", "P-102", "grundfos-cr", "DI-03"),
-    ("PT-102", "instrument", "Pressure Transmitter", "Distribution header pressure", "PT-102", "eh-cerabar-pmp71", "AI-08"),
-    ("FT-103", "instrument", "Electromagnetic Flowmeter", "Treated water outlet flow", "FT-103", "siemens-sitrans-f-mag", "AI-09"),
+    ("LT-102", "instrument", "Level Transmitter", "Treated water tank level", "LT-102", "eh-level-mp", "AI-03"),
+    ("P-102", "equipment", "Centrifugal Pump", "Treated water distribution pump", "P-102", "grundfos-cr", "DI-04"),
+    ("PT-102", "instrument", "Pressure Transmitter", "Distribution header pressure", "PT-102", "eh-cerabar-pmp71", "AI-07"),
+    ("FT-103", "instrument", "Electromagnetic Flowmeter", "Treated water outlet flow", "FT-103", "siemens-sitrans-f-mag", ""),
     ("FCV-102", "instrument", "Flow Control Valve", "Distribution pressure control valve", "FCV-102", "samson-3241", "AO-03"),
+    # Temperature skid. TT-101 has no catalogue entry: there is no temperature
+    # transmitter in the v2.0 product catalogue, and inventing one would put a
+    # fabricated datasheet in the digital thread. It stays unverified on purpose.
+    ("HX-101", "equipment", "Shell and Tube Heat Exchanger", "Temperature control heat exchanger", "HX-101", None, ""),
+    ("TCV-101", "instrument", "Temperature Control Valve", "Hot water temperature control valve", "TCV-101", "samson-3241", "AO-05"),
+    ("TT-101", "instrument", "Temperature Transmitter", "Process outlet temperature", "TT-101", None, "AI-08"),
+    ("TI-101", "instrument", "Temperature Indicator", "Process outlet temperature gauge", None, None, ""),
+    ("TIC-101", "instrument", "Temperature Controller", "Temperature controller faceplate", "TIC-101", None, ""),
+    ("P-101C", "equipment", "Centrifugal Pump", "Hot water circulation pump", "P-101C", "grundfos-cr", "DI-05"),
     ("PLC-001", "equipment", "PLC Cabinet", "Main control cabinet", "PLC-001", "siemens-s7-1500", ""),
     ("RIO-001", "equipment", "Remote I/O Cabinet", "Remote I/O cabinet", "RIO-001", "schneider-m580", ""),
     ("HMI-001", "equipment", "HMI Panel", "Operator panel", "HMI-001", "siemens-hmi-tp1500", ""),
@@ -85,18 +94,32 @@ EQUIPMENT = [
     ("DP-201", "Chemical Metering Pump", "pump", "Zone 03 Chemical Dosing", "DP201", "PVDF", "assumed", 8, 0.5, -2),
     ("FT-201", "Chemical Dosing Flow", "flowmeter", "Zone 03 Chemical Dosing", "FT201", "PVDF", "assumed", 8, 1.5, 0),
     ("NRV-201", "Chemical Injection NRV", "valve", "Zone 03 Chemical Dosing", "NRV201", "PVDF", "assumed", 7, 1.0, 1),
-    ("TK-102", "Treated Water Storage Tank", "tank", "Zone 04 Treated Water Storage", "TK102", "CS + epoxy liner", "Ø6.0 x 8.0 m (assumed)", 10, 0, 5),
-    ("LT-102", "Treated Water Tank Level", "transmitter", "Zone 04 Treated Water Storage", "LT102", "SS316", "assumed", 10, 4.0, 5),
-    ("P-102", "Treated Water Distribution Pump", "pump", "Zone 04 Treated Water Storage", "P102", "Cast iron", "assumed", 6, 0, 5),
-    ("PT-102", "Distribution Header Pressure", "transmitter", "Zone 04 Treated Water Storage", "PT102", "SS316", "assumed", 6, 2.0, 7),
-    ("FT-103", "Treated Water Outlet Flow", "flowmeter", "Zone 04 Treated Water Storage", "FT103", "SS316", "assumed", 8, 1.5, 8),
-    ("FCV-102", "Distribution Pressure Control Valve", "control_valve", "Zone 04 Treated Water Storage", "FCV102", "SS316", "assumed", 12, 1.5, 8),
-    ("PLC-001", "Main Control Cabinet", "cabinet", "Zone 05 Instrumentation", "PLC001", "SS304", "assumed", -12, 0, 10),
-    ("RIO-001", "Remote I/O Cabinet", "cabinet", "Zone 05 Instrumentation", "RIO001", "SS304", "assumed", -8, 0, 10),
-    ("HMI-001", "Operator Panel", "hmi", "Zone 05 Instrumentation", "HMI001", "SS304", "assumed", -4, 0, 10),
-    ("SCADA-001", "Engineering Workstation", "workstation", "Zone 05 Instrumentation", "SCADA001", "—", "assumed", 0, 0, 10),
-    ("SW-001", "Industrial Ethernet Switch", "switch", "Zone 05 Instrumentation", "SW001", "—", "assumed", -2, 0, 12),
-    ("JB-101", "Instrument Junction Box", "junction", "Zone 05 Instrumentation", "JB101", "SS316", "assumed", -6, 1.0, 8),
+    ("TK-102", "Treated Water Storage Tank", "tank", "Zone 05 Treated Water Storage", "TK102", "CS + epoxy liner", "Ø6.0 x 8.0 m (assumed)", 10, 0, 8),
+    ("LT-102", "Treated Water Tank Level", "transmitter", "Zone 05 Treated Water Storage", "LT102", "SS316", "assumed", 10, 4.0, 8),
+    ("P-102", "Treated Water Distribution Pump", "pump", "Zone 05 Treated Water Storage", "P102", "Cast iron", "assumed", 6, 0, 8),
+    ("PT-102", "Distribution Header Pressure", "transmitter", "Zone 05 Treated Water Storage", "PT102", "SS316", "assumed", 6, 2.0, 10),
+    ("FT-103", "Treated Water Outlet Flow", "flowmeter", "Zone 05 Treated Water Storage", "FT103", "SS316", "assumed", 8, 1.5, 11),
+    ("FCV-102", "Distribution Pressure Control Valve", "control_valve", "Zone 05 Treated Water Storage", "FCV102", "SS316", "assumed", 12, 1.5, 11),
+    # Zone D — temperature control skid. New in 3.0: the four-variable model has a
+    # hot-water supply and a shell-and-tube exchanger, so the hardware that makes
+    # TT-101 and TCV-101 real needs a place on the plot plan.
+    ("HX-101", "Temperature Control Heat Exchanger", "heat_exchanger", "Zone 04 Temperature Skid", "HX101", "SS316 tubes / CS shell", "1.6 x 0.9 m shell (assumed)", 16, 0, -2),
+    ("TCV-101", "Hot Water Temperature Control Valve", "control_valve", "Zone 04 Temperature Skid", "TCV101", "SS316", "DN50 (assumed)", 13, 1.5, -2),
+    ("TT-101", "Process Outlet Temperature", "transmitter", "Zone 04 Temperature Skid", "TT101", "SS316", "assumed", 19, 1.5, -2),
+    ("TI-101", "Process Outlet Temperature Gauge", "gauge", "Zone 04 Temperature Skid", "TI101", "SS316", "assumed", 19, 2.0, -4),
+    ("TIC-101", "Temperature Controller Faceplate", "hmi", "Zone 04 Temperature Skid", "TIC101", "SS304", "assumed", 17.5, 0, 1),
+    ("P-101C", "Hot Water Circulation Pump", "pump", "Zone 04 Temperature Skid", "P101C", "Cast iron", "assumed", 13, 0, 1.5),
+    ("PLC-001", "Main Control Cabinet", "cabinet", "Zone 06 Control Room", "PLC001", "SS304", "assumed", -12, 0, 10),
+    ("RIO-001", "Remote I/O Cabinet", "cabinet", "Zone 06 Control Room", "RIO001", "SS304", "assumed", -8, 0, 10),
+    ("HMI-001", "Operator Panel", "hmi", "Zone 06 Control Room", "HMI001", "SS304", "assumed", -4, 0, 10),
+    ("SCADA-001", "Engineering Workstation", "workstation", "Zone 06 Control Room", "SCADA001", "—", "assumed", 0, 0, 10),
+    ("SW-001", "Industrial Ethernet Switch", "switch", "Zone 06 Control Room", "SW001", "—", "assumed", -2, 0, 12),
+    ("JB-101", "Instrument Junction Box", "junction", "Zone 06 Control Room", "JB101", "SS316", "assumed", -6, 1.0, 8),
+    # Zone G — civil infrastructure. No process connection, no instrument tags:
+    # these exist so the plot plan is complete, not because they are modelled.
+    ("CIV-001", "Chemical Bund and Drainage", "junction", "Zone 07 Infrastructure", "CIV001", "Concrete, acid-resistant coating", "assumed", 14, 0, 4),
+    ("CIV-002", "Instrument Air Receiver", "tank", "Zone 07 Infrastructure", "CIV002", "CS", "assumed", -18, 0, 4),
+    ("CIV-003", "Backwash Blower", "pump", "Zone 07 Infrastructure", "CIV003", "Cast iron", "assumed", -2, 0, -8),
 ]
 
 
@@ -113,7 +136,8 @@ def seed(db: Session) -> Project:
         name="Industrial Water Treatment Demonstration Plant",
         description=(
             "Synthetic reference facility for PlantTwin Enterprise: raw water intake, storage, pumping, "
-            "filtration, chemical dosing, treated water storage and distribution. All data are synthetic."
+            "filtration, chemical dosing, temperature control skid, treated water storage and distribution. "
+            "All data are synthetic."
         ),
         plant_type="Water Treatment",
     )

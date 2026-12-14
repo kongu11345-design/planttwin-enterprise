@@ -12,7 +12,7 @@ from .config import get_settings
 from .db import Base, SessionLocal, engine, get_db
 from .models import AgentRun, Drawing, Project
 from .observability import ObservabilityMiddleware
-from .routers import agents, audit, drawings, health, projects, registers, reports, revisions, simulation, thread
+from .routers import agents, audit, drawings, health, projects, registers, reports, revisions, simulation, thread, twin
 from .seed import seed
 
 log = logging.getLogger("planttwin")
@@ -20,8 +20,8 @@ settings = get_settings()
 
 app = FastAPI(
     title="PlantTwin Enterprise API",
-    version="2.0.0",
-    description="P&ID Intelligence 2.0 — industrial digital thread, agent auditing, simulation, reporting.",
+    version="3.0.0",
+    description="P&ID Intelligence 3.0 - four-variable digital twin, virtual PLC, commissioning studio.",
 )
 
 app.add_middleware(ObservabilityMiddleware)
@@ -34,7 +34,8 @@ app.add_middleware(
 )
 
 for r in (health.router, projects.router, drawings.router, registers.router, thread.router,
-          agents.router, audit.router, revisions.router, simulation.router, reports.router):
+          agents.router, audit.router, revisions.router, simulation.router, reports.router,
+          twin.router):
     app.include_router(r)
 
 
@@ -59,7 +60,7 @@ def on_startup() -> None:
 
 @app.get("/")
 def root():
-    return {"product": "PlantTwin Enterprise", "version": "2.0.0",
+    return {"product": "PlantTwin Enterprise", "version": "3.0.0",
             "docs": "/docs", "health": "/api/health"}
 
 
