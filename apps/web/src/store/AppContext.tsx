@@ -3,6 +3,8 @@ import type { ReactNode } from "react";
 import { api } from "../api/client";
 import type { DashboardData, Project } from "../types";
 
+export type Theme = "dark" | "light";
+
 interface AppCtx {
   projects: Project[];
   projectId: number | null;
@@ -14,9 +16,17 @@ interface AppCtx {
   refreshKey: number;
   operator: string;
   setOperator: (name: string) => void;
+  theme: Theme;
+  setTheme: (t: Theme) => void;
+  toggleTheme: () => void;
 }
 
 const Ctx = createContext<AppCtx | null>(null);
+
+function readTheme(): Theme {
+  const stored = localStorage.getItem("pt_theme");
+  return stored === "light" ? "light" : "dark";   // dark is the default, always
+}
 
 export function AppProvider({ children }: { children: ReactNode }) {
   const [projects, setProjects] = useState<Project[]>([]);
@@ -26,8 +36,20 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState("");
   const [refreshKey, setRefreshKey] = useState(0);
   const [operator, setOperator] = useState(() => localStorage.getItem("pt_operator") || "demo.engineer");
+  const [theme, setThemeState] = useState<Theme>(readTheme);
 
   const refresh = useCallback(() => setRefreshKey((k) => k + 1), []);
+
+  // The theme lives on <html data-theme>, so CSS variables (and every Tailwind
+  // colour token built on them) switch together — charts, tables and modals
+  // included.
+  useEffect(() => {
+    document.documentElement.setAttribute("data-theme", theme);
+    localStorage.setItem("pt_theme", theme);
+  }, [theme]);
+
+  const setTheme = useCallback((t: Theme) => setThemeState(t), []);
+  const toggleTheme = useCallback(() => setThemeState((t) => (t === "dark" ? "light" : "dark")), []);
 
   useEffect(() => {
     let alive = true;
@@ -59,8 +81,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   useEffect(() => { localStorage.setItem("pt_operator", operator); }, [operator]);
 
   const value = useMemo<AppCtx>(() => ({
-    projects, projectId, setProjectId, dashboard, loading, error, refresh, refreshKey, operator, setOperator,
-  }), [projects, projectId, dashboard, loading, error, refresh, refreshKey, operator]);
+    projects, projectId, setProjectId, dashboard, loading, error, refresh, refreshKey,
+    operator, setOperator, theme, setTheme, toggleTheme,
+  }), [projects, projectId, dashboard, loading, error, refresh, refreshKey, operator, theme, setTheme, toggleTheme]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

@@ -6,8 +6,8 @@ import { useApp } from "../store/AppContext";
 import { Badge, Card, ErrorBox, SectionTitle, Spinner } from "../components/ui";
 
 const KIND_COLORS: Record<string, string> = {
-  tag: "#22d3ee", drawing: "#60a5fa", extraction: "#818cf8", equipment: "#34d399",
-  zone: "#a78bfa", product: "#fbbf24", datasheet: "#f59e0b", finding: "#f87171", unmapped: "#fb923c",
+  tag: "#59A96A", drawing: "#D6A348", extraction: "#C07A4A", equipment: "#E47735",
+  zone: "#B8A98A", product: "#8FA37A", datasheet: "#E05252", finding: "#D64545", unmapped: "#E47735",
 };
 
 export default function DigitalThread() {
@@ -91,7 +91,7 @@ export default function DigitalThread() {
                 {graph.data.edges.map((e, i) => {
                   const a = posById.get(e.source); const b = posById.get(e.target);
                   if (!a || !b) return null;
-                  return <line key={i} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="#1e3a5f" strokeWidth={1.5} />;
+                  return <line key={i} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="#2f2f2c" strokeWidth={1.5} />;
                 })}
                 {graph.data.edges.map((e, i) => {
                   const a = posById.get(e.source); const b = posById.get(e.target);
@@ -100,16 +100,16 @@ export default function DigitalThread() {
                   const w = e.relation.length * 4.6 + 8;
                   return (
                     <g key={`l${i}`}>
-                      <rect x={mx - w / 2} y={my - 8} width={w} height={11} rx={2} fill="#060d17" opacity={0.92} />
-                      <text x={mx} y={my} fontSize={8} fill="#7c93a8" textAnchor="middle">{e.relation}</text>
+                      <rect x={mx - w / 2} y={my - 8} width={w} height={11} rx={2} fill="#0d0d0c" opacity={0.92} />
+                      <text x={mx} y={my} fontSize={8} fill="#9a9a92" textAnchor="middle">{e.relation}</text>
                     </g>
                   );
                 })}
                 {layout.map((n) => (
                   <g key={n.id}>
                     <rect x={n.x - 8} y={n.y - 12} width={n.w} height={26} rx={4}
-                      fill="#0b1626" stroke={KIND_COLORS[n.kind] ?? "#334155"} strokeWidth={1.2} />
-                    <text x={n.x} y={n.y + 4} fontSize={10} fill="#e2e8f0" fontFamily="ui-monospace, monospace">
+                      fill="#141414" stroke={KIND_COLORS[n.kind] ?? "#3a3a38"} strokeWidth={1.2} />
+                    <text x={n.x} y={n.y + 4} fontSize={10} fill="#f5f5f5" fontFamily="ui-monospace, monospace">
                       {n.text}
                     </text>
                   </g>

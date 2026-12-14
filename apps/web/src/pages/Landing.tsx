@@ -17,7 +17,7 @@ export default function Landing() {
           <div className="w-8 h-8 rounded bg-cyanx-500/15 border border-cyanx-500/40 grid place-items-center text-cyanx-400 font-bold">P</div>
           <div>
             <div className="text-sm font-bold">PlantTwin Enterprise</div>
-            <div className="text-[10px] uppercase tracking-widest text-cyanx-400/80">P&ID Intelligence 2.0</div>
+            <div className="text-[10px] uppercase tracking-widest text-cyanx-400/80">P&ID Intelligence 3.0</div>
           </div>
         </div>
         <nav className="flex items-center gap-2 text-sm">

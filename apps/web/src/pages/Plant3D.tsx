@@ -114,7 +114,7 @@ export default function Plant3D() {
             <div className="space-y-1">
               {zones.map((z) => (
                 <button key={z} onClick={() => focusZone(z)}
-                  className={`w-full text-left text-[11px] px-2 py-1 rounded border ${zoneFilter === z ? "border-cyanx-500/60 bg-cyanx-500/10 text-cyanx-200" : "border-slate-700/60 text-slate-400 hover:text-slate-200"}`}>
+                  className={`w-full text-left text-[11px] px-2 py-1 rounded border ${zoneFilter === z ? "border-cyanx-500/60 bg-cyanx-500/10 text-cyanx-400" : "border-slate-700/60 text-slate-400 hover:text-slate-200"}`}>
                   <span className="inline-block w-1.5 h-1.5 rounded-full mr-1.5" style={{ background: ZONE_COLORS[z] }} />
                   {z.replace("Zone ", "Z")}
                 </button>
@@ -148,7 +148,7 @@ export default function Plant3D() {
                 const y = MM - mmScale(p.z, bounds.minZ, bounds.maxZ);
                 return (
                   <circle key={p.tag} cx={x} cy={y} r={p.tag === selected ? 4 : 2.4}
-                    fill={ZONE_COLORS[p.zone] ?? "#22d3ee"} opacity={selected && p.tag !== selected ? 0.5 : 0.9}
+                    fill={ZONE_COLORS[p.zone] ?? "#59A96A"} opacity={selected && p.tag !== selected ? 0.5 : 0.9}
                     style={{ cursor: "pointer" }} onClick={() => selectTag(p.tag)}>
                     <title>{p.tag}</title>
                   </circle>

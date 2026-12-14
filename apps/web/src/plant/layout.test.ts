@@ -2,12 +2,23 @@ import { describe, expect, it } from "vitest";
 import { FALLBACK_PLANT, ZONES, ZONE_CAMERA, ZONE_COLORS } from "./layout";
 
 describe("plant layout", () => {
-  it("defines all six facility zones, five of which carry tagged equipment", () => {
-    // Zone 06 Infrastructure is civil scope (plot plan, cable routes) and
-    // therefore has no tagged equipment records — five equipment zones.
-    expect(ZONES.length).toBe(5);
-    expect(Object.keys(ZONE_COLORS).length).toBe(6);
-    expect(Object.keys(ZONE_CAMERA).length).toBe(6);
+  it("defines the seven A–G facility zones, all of which carry tagged equipment", () => {
+    // v3 added the temperature skid as Zone 04 and moved storage, control room
+    // and civil infrastructure to 05–07. Every zone now has at least one record.
+    expect(ZONES.length).toBe(7);
+    expect(Object.keys(ZONE_COLORS).length).toBe(7);
+    expect(Object.keys(ZONE_CAMERA).length).toBe(7);
+    for (const z of ZONES) {
+      expect(ZONE_COLORS[z]).toBeTruthy();
+      expect(ZONE_CAMERA[z]).toBeTruthy();
+    }
+  });
+
+  it("keeps the temperature skid together in one zone", () => {
+    const skid = FALLBACK_PLANT.filter((p) => p.zone === "Zone 04 Temperature Skid").map((p) => p.tag);
+    for (const t of ["HX-101", "TCV-101", "TT-101", "TI-101", "TIC-101"]) {
+      expect(skid).toContain(t);
+    }
   });
 
   it("has unique tags", () => {
@@ -17,7 +28,7 @@ describe("plant layout", () => {
 
   it("includes the hero instruments", () => {
     const tags = FALLBACK_PLANT.map((p) => p.tag);
-    for (const t of ["PT-101", "FT-101", "FCV-101", "DPT-101", "TK-102", "PLC-001"]) {
+    for (const t of ["PT-101", "FT-101", "FCV-101", "DPT-101", "TK-102", "PLC-001", "HX-101"]) {
       expect(tags).toContain(t);
     }
   });
