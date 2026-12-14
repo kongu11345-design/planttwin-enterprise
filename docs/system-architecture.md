@@ -187,7 +187,10 @@ Production     PostgreSQL + containerized API + static web behind TLS
 ```
 
 Health: `GET /api/health` returns `{status, database, llm_enabled, version}`.
-The API container defines a Docker HEALTHCHECK against that route.
+`GET /health` is an unprefixed alias for the same payload, because managed
+platforms probe either shape and a probe that omits the prefix must not report
+a false negative. The API container defines a Docker HEALTHCHECK against the
+versioned route.
 
 ---
 

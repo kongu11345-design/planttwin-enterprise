@@ -16,6 +16,18 @@ the extraction pipeline performs actual word-level reads with bounding boxes
 rather than reading a lookup table. Each page carries a synthetic-data
 watermark.
 
+Generation is byte-deterministic: metadata (title, author, subject, keywords,
+producer) and the creation/modification timestamps are pinned to
+`D:20240101000000Z`, and the PDF is saved with PyMuPDF `reproducible=True`.
+Regenerating on any machine reproduces the committed bytes exactly, so the
+working tree stays clean after a boot. SHA-256 of the committed files:
+
+| File | SHA-256 (first 16) |
+|---|---|
+| `pid-drawings/WTP-PID-001_RevA.pdf` | `5bff8b129828ad40` |
+| `pid-drawings/WTP-PID-001_RevB.pdf` | `e307292a76cf560e` |
+| `general-arrangement/WTP-GA-001.pdf` | `643e3a3895070d12` |
+
 ## Zone map
 
 | Zone | Equipment |

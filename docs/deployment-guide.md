@@ -36,6 +36,7 @@ Verify:
 ```bash
 curl http://localhost:8000/api/health
 # {"status":"ok","database":"ok","llm_enabled":false,"version":"2.0.0"}
+curl http://localhost:8000/health     # same payload, unprefixed alias for platform probes
 ```
 
 Interactive API docs: <http://localhost:8000/docs>

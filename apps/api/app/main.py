@@ -3,12 +3,13 @@ from __future__ import annotations
 
 import logging
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import select
+from sqlalchemy.orm import Session
 
 from .config import get_settings
-from .db import Base, SessionLocal, engine
+from .db import Base, SessionLocal, engine, get_db
 from .models import AgentRun, Drawing, Project
 from .observability import ObservabilityMiddleware
 from .routers import agents, audit, drawings, health, projects, registers, reports, revisions, simulation, thread
@@ -60,3 +61,14 @@ def on_startup() -> None:
 def root():
     return {"product": "PlantTwin Enterprise", "version": "2.0.0",
             "docs": "/docs", "health": "/api/health"}
+
+
+@app.get("/health", include_in_schema=False)
+def root_health(db: Session = Depends(get_db)):
+    """Alias for platform health probes that hit `/health` rather than `/api/health`.
+
+    Managed platforms (including Infriqa) probe both shapes; the payload is the
+    same object the versioned endpoint returns, so a probe never reports a false
+    negative just because it omitted the prefix.
+    """
+    return health.health(db)

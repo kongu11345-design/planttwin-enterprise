@@ -100,6 +100,30 @@ def _drawing_frame(page, title, drawing_no, revision) -> None:
     _header(page, drawing_no, revision, title)
 
 
+def _finalize(doc, path: Path, title: str, subject: str) -> None:
+    """Save with pinned metadata so repeated generation is byte-identical.
+
+    PyMuPDF stamps a fresh /CreationDate, /ModDate and /ID on every save, so
+    without this the committed sample PDFs churn on every boot. `reproducible`
+    pins the dates and the file ID; explicit metadata keeps the document
+    properties meaningful instead of letting the tool fill them in.
+    """
+    doc.set_metadata(
+        {
+            "title": title,
+            "author": "PlantTwin Enterprise synthetic dataset",
+            "subject": subject,
+            "keywords": "synthetic, demonstration, P&ID, ISA-5.1, PlantTwin",
+            "creator": "PlantTwin Enterprise document engine",
+            "producer": "PlantTwin Enterprise document engine",
+            "creationDate": "D:20240101000000Z",
+            "modDate": "D:20240101000000Z",
+        }
+    )
+    doc.save(path, garbage=3, deflate=True, reproducible=True, no_new_id=True)
+    doc.close()
+
+
 def build_revision_a(path: Path) -> None:
     doc = pymupdf.open()
     # ---------- Page 1: Raw water intake & pumping ----------
@@ -190,8 +214,12 @@ def build_revision_a(path: Path) -> None:
     p.insert_text((140, 580), "DIGITAL INPUTS: P-101A RUN, P-101B RUN, P-102 RUN",
                   fontsize=8, fontname="helv")
 
-    doc.save(path)
-    doc.close()
+    _finalize(
+        doc,
+        path,
+        "WTP-PID-001 Revision A - Raw Water Intake, Filtration, Chemical Dosing",
+        "Synthetic demonstration P&ID set, WTP-001, Revision A",
+    )
 
 
 def build_revision_b(path: Path) -> None:
@@ -245,8 +273,12 @@ def build_revision_b(path: Path) -> None:
     _tag(p, 900, 600, "FT-103", DESCRIPTIONS["FT-103"])
     _tag(p, 980, 560, "FCV-102", DESCRIPTIONS["FCV-102"])
 
-    doc.save(path)
-    doc.close()
+    _finalize(
+        doc,
+        path,
+        "WTP-PID-001 Revision B - Raw Water Intake, Filtration, Chemical Dosing",
+        "Synthetic demonstration P&ID set, WTP-001, Revision B (revised scope)",
+    )
 
 
 def build_ga(path: Path) -> None:
@@ -266,8 +298,12 @@ def build_ga(path: Path) -> None:
         p.insert_text((x0 + 8, y0 + 22), label, fontsize=9, fontname="hebo", color=(0.1, 0.2, 0.35))
     p.insert_text((60, 760), "SYNTHETIC GENERAL ARRANGEMENT - NOT FOR CONSTRUCTION",
                   fontsize=9, fontname="hebo", color=(0.7, 0.1, 0.1))
-    doc.save(path)
-    doc.close()
+    _finalize(
+        doc,
+        path,
+        "WTP-GA-001 General Arrangement - Plant Layout",
+        "Synthetic demonstration general arrangement / plot plan, WTP-001",
+    )
 
 
 def generate_all(base: Path) -> dict[str, Path]:
