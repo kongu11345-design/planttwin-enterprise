@@ -1,15 +1,21 @@
-# PlantTwin Enterprise — P&ID Intelligence 2.0
+# PlantTwin Enterprise — P&ID Intelligence 3.0
 
-**From P&ID to Reality — Intelligent Engineering for the Next Generation of Industrial Plants.**
+**Experience the Plant. Understand the Process. Control the Simulation.**
 
-PlantTwin Enterprise is an AI-powered industrial digital engineering platform. It turns
+PlantTwin Enterprise is an AI-assisted industrial digital engineering platform. It turns
 engineering drawings into an interactive, traceable digital plant: every equipment tag is
 linked to its drawing location, instrument/equipment register record, manufacturer
-reference, 3D object, process relationship, simulation data, audit findings and revision
-history — the **engineering digital thread**.
+reference, 3D object, PLC channel, control loop, process relationship, simulation data,
+audit findings and revision history — the **engineering digital thread**.
 
-> Decision-support and engineering documentation system. It does **not** certify safety and
-> does not replace qualified engineering approval. All sample plant data is synthetic.
+Version 3.0 adds the four-variable process simulation (flow, level, temperature,
+pressure), four working PID loops, 15 fault scenarios, a virtual commissioning studio with
+a software PLC, a 22-type instrument library, calibration and loop-check labs, and a
+black/light industrial theme system.
+
+> Decision-support and engineering documentation system. It does **not** certify safety,
+> does **not** replace qualified engineering approval, and is **not** connected to any
+> live PLC, DCS or SCADA system. All plant data and all test results are simulated.
 
 ---
 
@@ -17,24 +23,117 @@ history — the **engineering digital thread**.
 
 | Path | Contents |
 | --- | --- |
-| `apps/api` | FastAPI backend: document engine, 7-agent orchestrator, simulation, reporting, observability; `tests/` pytest suite and `smoke.py` end-to-end check |
-| `apps/web` | React 19 + TypeScript + Vite + React Three Fiber frontend (15 routes); `src/plant/layout.test.ts` vitest suite |
+| `apps/api` | FastAPI backend: document engine, 7-agent orchestrator, twin package (process model, PID, PLC, commissioning, instrument library), reporting, observability; `tests/` pytest suite and `smoke.py` end-to-end check |
+| `apps/web` | React 19 + TypeScript + Vite + React Three Fiber frontend (24 routes); `src/plant/layout.test.ts` vitest suite |
 | `sample-data` | Generated on first boot: `pid-drawings/WTP-PID-001_RevA.pdf`, `_RevB.pdf`, `general-arrangement/WTP-GA-001.pdf` |
+| `scripts` | `check_physics.py` headless physics regression |
 | `docs` | Architecture, data model, agent workflow, assumptions, deployment, attribution, demonstration script |
 | `Dockerfile`, `apps/*/Dockerfile`, `docker-compose.yml` | Container builds |
 | `.github/workflows/planttwin-ci.yml` | CI at the repository root: backend tests, frontend build, compose build |
 
-## Routes (15)
+---
 
-`/` landing · `/login` · `/dashboard` · `/plant` · `/pid` · `/registers` · `/library` ·
-`/thread` · `/agents` · `/audit` · `/revisions` · `/simulator` · `/reports` · `/ops` · `/settings`
+## Routes (24)
+
+**Process** — `/` landing · `/dashboard` · `/plant` (3D twin) · `/simulator` (3D process
+simulator) · `/loops` (control loops and PID lab) · `/alarms` (alarm investigation)
+
+**Engineering** — `/pid` (P&ID viewer) · `/registers` · `/library` (equipment library) ·
+`/thread` (digital thread) · `/revisions` · `/documents` (document register)
+
+**Commissioning** — `/commissioning` (studio) · `/plc` (virtual PLC) · `/calibration` ·
+`/cause-effect` · `/maintenance` · `/training`
+
+**Operations** — `/agents` · `/audit` · `/reports` · `/ops` · `/settings` · `/login`
+
+---
 
 ## Reference facility
 
 **WTP-001 Industrial Water Treatment Demonstration Plant** — raw water intake → storage →
-pumping → filtration → chemical dosing → treatment → treated water storage → distribution.
-Six zones, ISA-5.1 instrument tags (`PT-101`, `FT-102`, `FCV-101`, …), PLC/RIO/HMI/SCADA
-automation zone and supporting infrastructure (pipe racks, platforms, cable trays).
+pumping → filtration → chemical dosing → temperature skid → treated water storage →
+distribution. Seven zones (A–G), ISA-5.1 instrument tags (`PT-101`, `FT-102`, `FCV-101`,
+`TCV-101`, …), a PLC/RIO/HMI/SCADA automation zone and supporting civil infrastructure.
+
+| Zone | Contents | Equipment |
+|---|---|---|
+| 01 Raw Water Intake | TK-101, P-101A/B, ST-101, FT-101, PT-101, PI-101, FV-101, NRV-101 | 9 |
+| 02 Filtration | FLT-101, FCV-101, FT-102, DPT-101, FV-102, PI-102 | 6 |
+| 03 Chemical Dosing | TK-201, DP-201, LT-201, FT-201, NRV-201 | 5 |
+| 04 Temperature Skid | HX-101, TCV-101, TT-101, TI-101, TIC-101, P-101C | 6 |
+| 05 Treated Water Storage | TK-102, LT-102, PT-102, P-102, FT-103, FCV-102 | 6 |
+| 06 Control Room | PLC-001, RIO-001, HMI-001, SCADA-001, SW-001, JB-101 | 6 |
+| 07 Infrastructure | CIV-001..003 (pipe rack, platform, cable tray) | 3 |
+
+41 equipment records, 38 tags, 35 mapped to 3D → **92.1 %** mapping coverage.
+
+---
+
+## The four-variable process model
+
+One state vector, four coupled variables, integrated at 1 s steps in
+`apps/api/app/twin/process.py`.
+
+| Variable | Model | Instruments |
+|---|---|---|
+| **Flow** (m³/h) | pump curve `Q² = (8.5·speed²·health − 0.5)/(0.0008 + R)`, with `R` from pipe friction, valve position, strainer and filter dP; recirculation splits off `q_process = q_pump·(1 − 0.45·pcv/100)` | FT-101, FIC-101, FCV-101, FT-102, FT-103 |
+| **Level** (% and m) | `dV/dt = Qin − Qout` on an 8 m × 400 m³ tank; LSLL-101 below 8 % trips P-101A | LT-101, LI-101, LIC-101, LCV-101 |
+| **Temperature** (°C) | energy balance across HX-101 with `UA_MAX_KW_PER_K = 60`, ambient loss and a cooling-failure decay to a 30 °C floor at 0.35 °C/s | TT-101, TI-101, TIC-101, TCV-101, HX-101 |
+| **Pressure** (bar, gauge) | pump discharge minus line, valve and filter losses; PIC-101 opens PCV-101 to recirculation to hold 6.2 bar | PT-101, PI-101, DPT-101, PIC-101, PCV-101 |
+
+**Normal operating point** after the 600-step priming run: 55.0 m³/h · 53.3 % · 34.3 °C ·
+6.08 bar · FCV 59.2 % · TCV 31.8 % · filter dP 0.17 bar · 0 alarms.
+
+### Control loops
+
+| Loop | Chain | Direction |
+|---|---|---|
+| FIC-101 | FT-101 → FIC-101 → FCV-101 | direct (`error = SP − PV`) |
+| LIC-101 | LT-101 → LIC-101 → LCV-101 | direct |
+| TIC-101 | TT-101 → TIC-101 → TCV-101 → HX-101 | direct |
+| PIC-101 | PT-101 → PIC-101 → PCV-101 | reverse (recirculation opens to lower pressure) |
+
+Each loop has positional-form PID with integral anti-windup, output clamping, MAN/AUTO
+bumpless transfer, and step metrics (rise, overshoot, settling time, steady-state error).
+A `DEV-{loop}` alarm is raised when a loop output saturates while PV is more than 8 % of
+span off setpoint.
+
+### 15 scenarios
+
+`normal` · `fcv_stuck` (30 %) · `pump_trip` · `high_level` · `low_level` · `pipe_blocked`
+· `pt_drift` · `pressure_rise` · `tcv_fail` (frozen at 12 %) · `cooling_loss` ·
+`ft_disconnect` · `filter_dp_rise` · `dosing_low` · `lt_stuck` · `pump_decay`
+
+---
+
+## Virtual commissioning
+
+`apps/api/app/twin/plc.py` and `commissioning.py` implement a **software** controller, not a
+connection to one.
+
+- **Racks** — main process rack and dosing/temperature rack; CPU, power supply, AI, AO, DI,
+  DO and comms modules with configurable channels.
+- **Tag database** — `PT101_AI`, `LT101_AI`, `FT101_AI`, `TT101_AI`, `FCV101_AO`,
+  `P101_START_DO`, `P101_RUN_DI`, `P101_TRIP_DI`, mapped to 11 AI / 6 AO / 8 DO channels.
+- **Scaling** — 4–20 mA ↔ 0..27648 raw counts, derived from each instrument's configured
+  range, not a fixed span.
+- **Logic** — 10 executable blocks (AND/OR/NOT, rising/falling edge, TON/TOF, counters,
+  comparisons, analog scaling). An expression that fails to parse is reported as
+  `ExprError` against that block and de-energises its output — the engine never guesses.
+- **Sequences** — 8-step startup and shutdown SFC-style sequences with entry, action,
+  transition, timeout and failure response.
+- **Loop check lab** — 10 signal faults (open circuit, short, reversed polarity, wrong
+  scaling, stuck at 4 mA, ground loop, drift, wrong sensor type, intermittent, spike).
+- **Valve stroke** — 10 positions up and down, position error measured.
+- **Pump commissioning** — start permissive, run feedback, standby auto-start, dry-run
+  protection.
+- **Acceptance suite** — 16 tests over AI scaling, AO scaling, stroke, step response and
+  alarm behaviour. **16/16 PASS**, computed by execution.
+
+Every record carries `simulated: true` and a note stating it is a virtual commissioning
+record, not a witnessed FAT/SAT.
+
+---
 
 ## Quickstart (local)
 
@@ -54,40 +153,56 @@ npm run dev            # http://localhost:5173  (proxies /api to :8000)
 The API seeds the WTP-001 demo project on first boot. Open the web app and the dashboard
 loads with real seeded metrics.
 
+---
+
 ## Tests
 
 ```bash
-cd apps/api && python -m pytest -q      # 5 tests: tag rules, extraction on real PDFs, simulator
-cd apps/api && python smoke.py          # fresh temp DB, exercises every router, prints SMOKE OK
-cd apps/web && npm test                 # 4 tests: plant layout invariants
-cd apps/web && npm run build            # tsc --noEmit + vite build
+cd apps/api && python -m pytest -q            # tag rules, extraction on real PDFs, simulator
+cd apps/api && python smoke.py                # fresh temp DB, exercises every router, prints SMOKE OK
+cd apps/web && npm test                       # plant layout invariants
+cd apps/web && npm run build                  # tsc --noEmit + vite build
+python scripts/check_physics.py               # headless physics regression across all scenarios
 ```
+
+---
 
 ## Verified in this build
 
-Measured against a live `uvicorn` instance, not asserted:
+Measured against a live `uvicorn` instance and a built bundle, not asserted.
 
 | Check | Result |
 |---|---|
-| `GET /api/health` | `{"status":"ok","database":"ok","llm_enabled":false,"version":"2.0.0"}` |
-| Seed | 1 project, 3 drawings, 8 pages, 32 tags, 32 equipment records, 30 mapped → 93.8% coverage |
-| Extraction | 23 candidates on Rev B (native text, 0.97 confidence) |
-| Agent workflow | 7 steps, status `completed`, 27 findings across 6 categories |
-| Findings | `duplicate_tag` 2, `missing_register_entry` 1, `missing_manufacturer_reference` 15, `description_mismatch` 1, `unmapped_3d_object` 2, `revision_removed` 6 |
+| `GET /api/health` | `{"status":"ok","database":"ok","llm_enabled":false,"version":"3.0.0"}` |
+| Seed | 1 project, 3 drawings, 8 pages, 38 tags, 41 equipment, 35 mapped → 92.1 % coverage |
+| Extraction | Rev A 57 candidates, Rev B 23, all native text at 0.97 confidence, 0 in review |
+| Agent workflow | 7 steps, status `completed` |
+| Findings | 35 across 6 categories: `missing_manufacturer_reference` 22, `revision_removed` 6, `unmapped_3d_object` 3, `duplicate_tag` 2, `missing_register_entry` 1, `description_mismatch` 1 |
 | Revisions | 19 computed changes Rev A → B |
-| Simulation | `normal` no alarms · `valve_stuck` FCV101_DEV · `transmitter_drift` PT101_DRIFT · `pump_trip` P101_TRIP · `filter_clogging` DPT101_HI |
-| Reports | PDF 7.5 KB · XLSX 18.8 KB · PPTX 43.3 KB, all downloadable with correct MIME types |
-| Upload | vector PDF ingested (3 pages, 23 extractions); non-PDF rejected `400` |
-| Persistence | extraction correction, finding status change, 3D mapping all persist and write `AuditLog` rows |
-| Frontend | `tsc --noEmit` clean, `vite build` succeeds, 4 vitest tests pass |
-| Browser | headless Chrome loaded all 15 routes: 0 console errors, 0 page errors, WebGL canvas present on `/plant` |
+| Twin instruments | 34 instruments, 22 library types, 25 PLC channels (11 AI / 6 AO / 8 DO), 10 logic blocks |
+| Acceptance suite | 16/16 PASS, executed live |
+| Loop check / stroke / pump | 10 fault cases, 10 stroke positions PASS, 4 pump checks |
+| Calibration | 5 points, as-found `ADJUST`, as-left record issued |
+| Twin health | 63.5 % completeness from transparent rules |
+| Reports | PDF 8.8 KB · XLSX 20.4 KB · PPTX 43.3 KB |
+| Simulation | primed at 55.0 m³/h, run IDs `SIM-…`, fault run raises `DEV-FIC-101` at 90 s |
+| Frontend | `tsc --noEmit` clean, `vite build` succeeds, 5 vitest tests pass |
+| Browser | headless Chrome loaded all 24 routes: 0 console errors, 0 page errors, WebGL canvas on `/plant` and `/simulator` |
+| Physics | `check_physics.py` green across all 15 scenarios |
+
+---
 
 ## Screenshots
 
-Captured from the built bundle against the live API, committed in `docs/screenshots/`:
+Captured from the built bundle against the live API by headless Chrome, committed in
+`docs/screenshots/` — 24 files, one per route:
 
-`landing` · `login` · `dashboard` · `plant` · `pid` · `registers` · `library` · `thread` ·
-`agents` · `audit` · `revisions` · `simulator` · `reports` · `operations` · `settings`
+`landing` · `login` · `dashboard` · `plant` · `simulator` · `loops` · `alarms` · `pid` ·
+`registers` · `library` · `thread` · `revisions` · `documents` · `commissioning` · `plc` ·
+`calibration` · `cause-effect` · `agents` · `audit` · `maintenance` · `training` ·
+`reports` · `operations` · `settings`
+
+---
 
 ## Docker
 
@@ -101,26 +216,40 @@ The Dockerfile, `docker-compose.yml`, `apps/api/Dockerfile` (with `HEALTHCHECK`)
 **not executed on this workstation** because Docker is not installed there. CI runs the
 compose build on every push.
 
+---
+
 ## Environment
 
 Copy `.env.example` to `.env`. The LLM provider is optional; without a key the agent
 pipeline runs deterministic validation only and reports `llm: disabled` in every run —
-never a fabricated AI result.
+never a fabricated AI result. Every simulation, commissioning and control feature works
+without a model provider.
+
+---
 
 ## Deployment (Infriqa)
 
 See `docs/deployment-guide.md`. The repo declares framework, start commands, ports, health
 endpoints, persistent storage and model-endpoint configuration so Infriqa Managed / Studio
 can discover the architecture. No public URL is claimed by this repository until one is
-actually provisioned.
+actually provisioned, and no Infriqa API is invented or called.
+
+---
 
 ## Honesty contract
 
 - Verified manufacturer specifications only; unknown values render as `—`, never invented.
+- Instrument illustrations are drawn SVG technical art, labelled illustrative, never passed
+  off as manufacturer CAD or photography.
 - OCR/AI uncertainties are flagged for human verification.
-- Simulator values are labelled **SIMULATED** everywhere.
+- Simulator values, commissioning records, FAT/SAT results and calibration certificates are
+  labelled **SIMULATED** everywhere they appear.
+- Every acceptance criterion is evaluated by running the model; no PASS is written by hand.
 - Operational metrics are measured, not decorative.
+- No uptime, savings, carbon or performance figure is claimed anywhere it was not measured.
 - Synthetic drawings are watermarked `SYNTHETIC DEMONSTRATION DOCUMENT`.
+
+---
 
 ## Licence
 

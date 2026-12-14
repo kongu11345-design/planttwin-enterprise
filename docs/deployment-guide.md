@@ -26,16 +26,20 @@ uvicorn app.main:app --reload --port 8000
 
 On first start the app creates the schema and seeds the synthetic WTP-001
 project: it generates the Rev A / Rev B P&ID PDFs and the GA drawing, runs the
-extraction pipeline over them, registers 32 tags and 32 equipment records, diffs
-the revisions, and executes the agent workflow once.
+extraction pipeline over them, registers 38 tags and 41 equipment records across
+seven zones, diffs the revisions, executes the agent workflow once, and seeds
+the twin layer (instrument table, PLC racks and channels, loop configuration,
+work orders, training levels).
 
-First boot takes a few seconds. Subsequent boots reuse the database.
+First boot takes a few seconds. Subsequent boots reuse the database. The seeder
+is idempotent on `WTP-001`: to re-seed, delete `apps/api/data/planttwin.db` and
+restart.
 
 Verify:
 
 ```bash
 curl http://localhost:8000/api/health
-# {"status":"ok","database":"ok","llm_enabled":false,"version":"2.0.0"}
+# {"status":"ok","database":"ok","llm_enabled":false,"version":"3.0.0"}
 curl http://localhost:8000/health     # same payload, unprefixed alias for platform probes
 ```
 

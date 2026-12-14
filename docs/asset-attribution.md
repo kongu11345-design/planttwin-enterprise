@@ -39,7 +39,25 @@ three.js primitive solids (`BoxGeometry`, `CylinderGeometry`, `SphereGeometry`,
 
 No manufacturer CAD models, STEP files, meshes or textured assets are bundled.
 No third-party 3D model was downloaded or converted. Equipment silhouettes are
-recognisable by category, not by brand.
+recognisable by category, not by brand. The models added in v3 — heat exchanger
+with channel heads, control valve with positioner and stem travel, gauge with a
+270° needle sweep, pump with a spinning rotor — are likewise original
+primitives.
+
+---
+
+## 2b. Instrument library illustrations
+
+The 22-type instrument library (`apps/web/src/components/instrumentArt.tsx`)
+uses **inline SVG technical illustrations** written for this repository. They
+are diagrams of the device class — a Bourdon gauge face, a two-wire transmitter
+body, a pneumatic actuator yoke, a PLC rack — not photographs and not tracings
+of any manufacturer's product.
+
+No manufacturer photograph is bundled, downloaded, hot-linked or cached. Every
+library card carries an `illustrative` label, and the record field
+`is_illustrative` is `true` for all 22 types. The manufacturer product URL is
+provided so a reader can open the real datasheet themselves.
 
 ---
 

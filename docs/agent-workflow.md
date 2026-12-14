@@ -125,3 +125,43 @@ Run and verify:
 curl -X POST "http://localhost:8000/api/projects/1/agents/run?drawing_id=2"
 curl "http://localhost:8000/api/projects/1/findings" | python -m json.tool
 ```
+
+---
+
+## 7. The fault investigation agent
+
+The seventh agent in the specification is the process fault investigator. It
+runs on a different input from the six document agents — a live simulation
+snapshot rather than drawing records — but the same rule applies: the finding is
+computed, the model only explains it.
+
+```
+POST /api/projects/{id}/sim/{run_id}/investigate
+   │
+   ├─ read the run's own snapshot: PV, SP, CO, output saturation,
+   │  actuator position, alarm list, trend window
+   ├─ evaluate deterministic candidate rules
+   │     output saturated + PV off setpoint      -> DEV-{loop} (valve or element)
+   │     PV flat while CO moves                   -> sensor frozen
+   │     PV steps to zero with channel healthy    -> signal loss
+   │     PV drifts slowly against a stable CO     -> transmitter drift
+   │     discharge pressure up with flow down     -> restriction
+   ├─ rank candidates by the evidence that fired them
+   └─ optional LLM writes the explanation sentence
+```
+
+Constraints enforced in code:
+
+- The candidate list is produced before the model is called. The model receives
+  the candidate list and the numeric evidence, and returns prose.
+- The investigation stores the `scenario` of the run it came from, so any
+  explanation is traceable to the state that produced it.
+- With no model configured, the explanation is deterministic prose and the
+  response says so.
+- The agent cannot change the simulation state, acknowledge an alarm or close a
+  work order.
+
+Verified behaviour: a `fcv_stuck` run raises `DEV-FIC-101` at ~90 s, and
+`investigate()` returns candidates headed by *"PV (FT-101) deviates from SP while
+CO sits at 10"* — the saturated-output signature — with the scenario field set
+to `fcv_stuck`.
