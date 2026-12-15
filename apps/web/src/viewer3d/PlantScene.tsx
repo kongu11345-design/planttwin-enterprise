@@ -1,10 +1,11 @@
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { Html, OrbitControls, PointerLockControls } from "@react-three/drei";
+import { ContactShadows, Environment, Html, Lightformer, OrbitControls, PointerLockControls } from "@react-three/drei";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import type { PlantEquip } from "../plant/layout";
 import { ZONE_COLORS, ZONE_SHORT } from "../plant/layout";
-import { FlowParticles, MODEL_BY_CATEGORY, Pipe, type LiveState, type ModelProps } from "./equipmentModels";
+import { materialFor } from "../plant/materials";
+import { FlowParticles, MODEL_BY_CATEGORY, Pipe, sceneAccent, type LiveState, type ModelProps } from "./equipmentModels";
 
 export interface FocusSpec { pos: [number, number, number]; target: [number, number, number]; signal: number; }
 export type ViewPreset = "iso" | "top" | "front" | "side";
@@ -181,7 +182,11 @@ function EquipmentObject({ eq, selected, onSelect, showLabels, live, dim }: {
   const [hovered, setHovered] = useState(false);
   const Comp = MODEL_BY_CATEGORY[eq.category] ?? MODEL_BY_CATEGORY.valve;
   const state = stateFor(eq.tag, live);
-  const props: ModelProps = { active: selected || hovered, state };
+  const accent = sceneAccent();
+  const props: ModelProps = {
+    active: selected || hovered, state,
+    material: eq.material, tag: eq.tag, product: eq.product ?? null,
+  };
   return (
     <group position={[eq.x, eq.y, eq.z]}
       onClick={(e) => { e.stopPropagation(); onSelect(eq.tag); }}
@@ -189,24 +194,80 @@ function EquipmentObject({ eq, selected, onSelect, showLabels, live, dim }: {
       onPointerOut={() => { setHovered(false); document.body.style.cursor = "auto"; }}>
       <Comp {...props} />
       {selected && (
-        <mesh position={[0, 0.05, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-          <ringGeometry args={[2.0, 2.4, 40]} />
-          <meshBasicMaterial color="#59a96a" transparent opacity={0.75} side={THREE.DoubleSide} />
-        </mesh>
+        <group>
+          <mesh position={[0, 0.05, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+            <ringGeometry args={[2.0, 2.4, 40]} />
+            <meshBasicMaterial color={accent} transparent opacity={0.8} side={THREE.DoubleSide} />
+          </mesh>
+          <mesh position={[0, 0.06, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+            <ringGeometry args={[2.55, 2.62, 40]} />
+            <meshBasicMaterial color={accent} transparent opacity={0.35} side={THREE.DoubleSide} />
+          </mesh>
+        </group>
       )}
       {(showLabels || selected || hovered) && (
         <Html position={[0, 3.4, 0]} center distanceFactor={26}>
           <div style={{
             fontSize: 10, fontFamily: "ui-monospace, monospace", padding: "1px 5px", borderRadius: 3,
-            border: `1px solid ${state?.alarm ? "#e05252" : selected ? "#59a96a" : "#3a3a38"}`,
-            background: "rgba(12,12,12,0.88)",
-            color: state?.alarm ? "#f0a0a0" : selected ? "#8fd19e" : dim ? "#6e6e68" : "#c9c9c2",
+            border: `1px solid ${state?.alarm ? "#e05252" : selected ? accent : "#3f4442"}`,
+            background: "rgba(10,11,11,0.9)",
+            color: state?.alarm ? "#f0a0a0" : selected ? "#f2f2ee" : dim ? "#6e6e68" : "#d3d5ce",
             whiteSpace: "nowrap",
           }}>{eq.tag}</div>
         </Html>
       )}
     </group>
   );
+}
+
+/** Procedural concrete slab texture: deterministic value noise, no external
+ *  asset. Used as both colour map and roughness map so the yard floor has
+ *  poured-slab variation and slab joints instead of a flat black plane. */
+function useYardTexture() {
+  return useMemo(() => {
+    const size = 512;
+    const c = document.createElement("canvas");
+    c.width = size; c.height = size;
+    const ctx = c.getContext("2d");
+    if (ctx) {
+      const img = ctx.createImageData(size, size);
+      let seed = 0x9e3779b1;
+      const rnd = () => {
+        seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5;
+        return ((seed >>> 0) % 1000) / 1000;
+      };
+      // coarse blobs on a 32 px lattice, bilinear-ish by sampling a jittered grid
+      const grid = 32;
+      const lattice = new Float32Array((grid + 1) * (grid + 1));
+      for (let i = 0; i < lattice.length; i++) lattice[i] = rnd();
+      const at = (gx: number, gy: number) => lattice[(gy % (grid + 1)) * (grid + 1) + (gx % (grid + 1))];
+      for (let y = 0; y < size; y++) {
+        for (let x = 0; x < size; x++) {
+          const fx = (x / size) * grid, fy = (y / size) * grid;
+          const x0 = Math.floor(fx), y0 = Math.floor(fy);
+          const tx = fx - x0, ty = fy - y0;
+          const sx = tx * tx * (3 - 2 * tx), sy = ty * ty * (3 - 2 * ty);
+          const n00 = at(x0, y0), n10 = at(x0 + 1, y0), n01 = at(x0, y0 + 1), n11 = at(x0 + 1, y0 + 1);
+          const v = (n00 * (1 - sx) + n10 * sx) * (1 - sy) + (n01 * (1 - sx) + n11 * sx) * sy;
+          const fine = (rnd() - 0.5) * 0.12;
+          let l = 0.115 + v * 0.075 + fine;
+          // expansion joints every 128 px (4 joints per tile)
+          const jx = x % 128, jy = y % 128;
+          if (jx < 2 || jy < 2) l *= 0.55;
+          const p = Math.max(0, Math.min(255, Math.round(l * 255)));
+          const i = (y * size + x) * 4;
+          img.data[i] = p; img.data[i + 1] = p; img.data[i + 2] = Math.round(p * 0.98); img.data[i + 3] = 255;
+        }
+      }
+      ctx.putImageData(img, 0, 0);
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(5, 5);
+    tex.anisotropy = 4;
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }, []);
 }
 
 interface Route { from: [number, number, number]; to: [number, number, number]; flow: boolean }
@@ -246,28 +307,50 @@ function SceneContents({ equipment, selected, onSelect, showLabels, target, sign
   const activeTarget = presetTick > 0 ? presets : target;
   const activeSignal = presetTick > 0 ? presetTick : signal;
   const zones = [...new Set(equipment.map((e) => e.zone))];
+  const yard = useYardTexture();
+  const pipeSpec = materialFor("SS316");
   return (
     <>
-      <color attach="background" args={["#0a0a0a"]} />
-      <fog attach="fog" args={["#0a0a0a", 55, 130]} />
-      <hemisphereLight args={["#b9c2b4", "#0d0d0c", 0.5]} />
-      <ambientLight intensity={0.3} />
-      <directionalLight position={[24, 34, 20]} intensity={1.2} castShadow shadow-mapSize={[2048, 2048]} />
-      <directionalLight position={[-20, 22, -16]} intensity={0.45} color="#c8b48a" />
+      <color attach="background" args={["#0b0d0e"]} />
+      <fog attach="fog" args={["#0b0d0e", 62, 140]} />
+
+      {/* Image-based lighting built in-scene from lightformers — no external HDR
+          download, so the plant still renders offline. The cool key panel,
+          warm sodium fill and dim bounce give brushed stainless its streak. */}
+      <Environment resolution={256} frames={1}>
+        <color attach="background" args={["#101214"]} />
+        <Lightformer intensity={2.2} position={[0, 14, -10]} scale={[18, 8, 1]} color="#e6edf5" />
+        <Lightformer intensity={1.4} position={[14, 8, 10]} scale={[8, 8, 1]} color="#ffd7a8" />
+        <Lightformer intensity={0.7} position={[-14, 6, 8]} scale={[8, 8, 1]} color="#9fb8d8" />
+        <Lightformer intensity={0.5} position={[0, -6, 0]} rotation={[Math.PI / 2, 0, 0]} scale={[20, 20, 1]} color="#181a18" />
+      </Environment>
+
+      <hemisphereLight args={["#c4ccbe", "#0c0c0b", 0.42]} />
+      <ambientLight intensity={0.22} />
+      {/* key sun with soft shadow; fill and rim are lower and warmer/cooler so
+          forms read without flat lighting */}
+      <directionalLight position={[26, 36, 22]} intensity={1.5} color="#fff4e2" castShadow
+        shadow-mapSize={[2048, 2048]} shadow-bias={-0.0004}
+        shadow-camera-left={-42} shadow-camera-right={42} shadow-camera-top={42} shadow-camera-bottom={-42}
+        shadow-camera-near={1} shadow-camera-far={120} />
+      <directionalLight position={[-22, 18, -18]} intensity={0.55} color="#c9b48c" />
+      <directionalLight position={[6, 12, -34]} intensity={0.35} color="#9db8e0" />
       {!walk && <OrbitControls makeDefault enableDamping dampingFactor={0.08} maxPolarAngle={Math.PI / 2.02} minDistance={6} maxDistance={100} />}
       <WalkControls enabled={walk} />
       <CameraRig target={activeTarget} signal={activeSignal} />
 
       <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
         <planeGeometry args={[130, 130]} />
-        <meshStandardMaterial color="#101010" metalness={0.1} roughness={0.96} />
+        <meshStandardMaterial map={yard} roughnessMap={yard} roughness={0.94} metalness={0.04} color="#8e908a" />
       </mesh>
-      <gridHelper args={[130, 65, "#262623", "#1a1a18"]} position={[0, 0.01, 0]} />
+      <gridHelper args={[130, 65, "#2a2c29", "#1c1e1c"]} position={[0, 0.012, 0]} />
+      <ContactShadows position={[0, 0.02, 0]} opacity={0.5} scale={110} blur={1.8} far={14}
+        resolution={512} frames={1} color="#000000" />
 
       {zones.map((z) => <ZonePad key={z} zone={z} equipment={equipment} dim={!!zoneFilter && zoneFilter !== z} />)}
 
       {routes.map((r, i) => (
-        <Pipe key={i} from={r.from} to={r.to} radius={0.1} color="#7c7c74" />
+        <Pipe key={i} from={r.from} to={r.to} radius={0.1} material="SS316" color={pipeSpec.color} />
       ))}
       {live && routes.filter((r) => r.flow).map((r, i) => (
         <FlowParticles key={`p${i}`} from={r.from} to={r.to} flow={live.flow} count={5} />
@@ -294,6 +377,7 @@ export function PlantScene({
   }, [onReady]);
   return (
     <Canvas shadows camera={{ position: [20, 22, 34], fov: 45, near: 0.1, far: 320 }}
+      gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.05 }}
       onCreated={handleCreated} dpr={[1, 1.75]}>
       <SceneContents equipment={equipment} selected={selected} onSelect={onSelect}
         showLabels={showLabels} target={{ pos: focus.pos, target: focus.target }}

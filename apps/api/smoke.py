@@ -146,6 +146,15 @@ with TestClient(app) as client:
     check("calibration 5 points", len(cal["rows"]) == 5, f"{len(cal['rows'])} points, {cal['result']}")
     rec = post(client, f"/api/projects/{pid}/twin/calibration/PT-101?phase=as-left")
     check("calibration record", bool(rec.get("certificate")), str(rec.get("certificate")))
+    sh = get(client, f"/api/projects/{pid}/twin/sensor-health")
+    check("sensor health audit", sh["summary"]["total"] == 21
+          and sh["summary"]["replace"] >= 1 and sh["simulated"] is True,
+          f"{sh['summary']['replace']} replace, {sh['summary']['recalibrate']} recalibrate")
+    check("sensor health ranking", sh["items"][0]["status"] == "replace"
+          and sh["items"][0]["error_ratio"] >= sh["items"][1]["error_ratio"],
+          f"{sh['items'][0]['tag']} first at {sh['items'][0]['error_ratio']}x")
+    check("sensor health record issues", any(i["record_issues"] for i in sh["items"]),
+          f"{sh['summary']['with_record_issues']} tags with findings")
     wo = get(client, f"/api/projects/{pid}/twin/work-orders")
     check("work orders seeded", len(wo) >= 3, f"{len(wo)} orders")
     new = post(client, f"/api/projects/{pid}/twin/work-orders",

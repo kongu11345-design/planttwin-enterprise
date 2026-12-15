@@ -16,7 +16,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..db import get_db
-from ..models import AuditLog, FaultInvestigation, SimRun, SimulationEvent
+from ..models import AuditLog, FaultInvestigation, RunHistory, SimRun, SimulationEvent
 from ..simulation.engine import run_scenario as legacy_run_scenario
 from ..twin.process import SCENARIOS, Plant, investigate
 
@@ -124,6 +124,7 @@ def pause(project_id: int, run_id: str, db: Session = Depends(get_db)):
     plant = _get(run_id)
     plant.pause()
     _persist(db, plant)
+    _record(db, plant, label=f"auto — paused at {plant.run.t:.0f} s", kind="recorded")
     return plant.snapshot()
 
 
@@ -187,6 +188,8 @@ def ack(project_id: int, run_id: str, payload: AckRequest):
 def investigate_run(project_id: int, run_id: str, db: Session = Depends(get_db)):
     plant = _get(run_id)
     result = investigate(plant)
+    _record(db, plant, label=f"auto — before investigation at {plant.run.t:.0f} s",
+            kind="recorded")
     db.add(FaultInvestigation(
         project_id=project_id, run_id=run_id, scenario=plant.run.scenario,
         first_out=result["first_out"], symptoms=result["symptoms"],
@@ -216,6 +219,62 @@ def runs(project_id: int, db: Session = Depends(get_db)):
                  for r in rows],
         "live": sorted(_RUNS.keys()),
     }
+
+
+class RecordRequest(BaseModel):
+    label: str = ""
+    actor: str = "web.operator"
+
+
+@router.post("/{project_id}/sim/{run_id}/record")
+def record(project_id: int, run_id: str, payload: RecordRequest | None = None,
+           db: Session = Depends(get_db)):
+    """Persist the run history so it can be replayed after the tab closes."""
+    plant = _get(run_id)
+    label = (payload.label if payload else "") or f"manual — {plant.run.t:.0f} s"
+    row = _record(db, plant, label=label, kind="recorded")
+    if row is None:
+        raise HTTPException(409, "this run has no history yet; step it before recording")
+    return {"id": row.id, "run_id": row.run_id, "scenario": row.scenario,
+            "points": row.length, "duration_s": row.duration_s, "label": row.label,
+            "alarms": row.alarm_count,
+            "note": "Recorded trace — replayed from stored points, not re-simulated."}
+
+
+def _downsample(points: list[dict], limit: int = 900) -> list[dict]:
+    if len(points) <= limit:
+        return points
+    step = len(points) / limit
+    return [points[int(i * step)] for i in range(limit)]
+
+
+def _record(db: Session, plant: Plant, label: str = "", kind: str = "recorded"):
+    """Store the current run history. Returns the row, or None when empty."""
+    history = plant.run.history
+    if not history:
+        return None
+    alarms = [a.as_dict() for a in plant.run.alarms]
+    # Sampling interval comes from the data. The engine snapshots every fifth
+    # step, so assuming dt here would label a 5 s trace as 1 s.
+    if len(history) > 1:
+        span = history[-1]["t"] - history[0]["t"]
+        sample_s = round(span / (len(history) - 1), 2)
+    else:
+        sample_s = round(plant.dt, 2)
+    row = RunHistory(
+        project_id=plant.run.project_id, run_id=plant.run.run_id,
+        scenario=plant.run.scenario, label=label, kind=kind,
+        points=_downsample(history), length=len(history),
+        sample_s=sample_s,
+        duration_s=round(history[-1]["t"] - history[0]["t"], 1),
+        alarm_count=len(alarms), alarms=alarms,
+        actor="web.operator", simulated=True,
+    )
+    db.add(row)
+    db.add(AuditLog(actor="web.operator", action="record_trace", target=plant.run.run_id,
+                    detail={"label": label, "points": len(history)}))
+    db.commit()
+    return row
 
 
 def _persist(db: Session, plant: Plant, status: str | None = None) -> None:

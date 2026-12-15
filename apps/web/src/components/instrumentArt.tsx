@@ -12,7 +12,10 @@ import type { ReactElement, ReactNode } from "react";
 const BODY = "#8f938c";
 const DARK = "#4a4d48";
 const FACE = "#e8e5dc";
-const ACCENT = "#59a96a";
+// Follows the runtime accent picker (CSS variable written by AppContext).
+// SVG presentation attributes accept var(); the fallback keeps a violet tone
+// if the variable is missing.
+const ACCENT = "rgb(var(--accent-500, 139 92 246))";
 const HOT = "#c07a4a";
 const WARN = "#d6a348";
 

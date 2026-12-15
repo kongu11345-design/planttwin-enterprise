@@ -37,16 +37,19 @@ export default {
           700: "rgb(var(--surface-3) / <alpha-value>)",
           600: "rgb(var(--surface-4) / <alpha-value>)",
         },
-        // single accent
+        // accent ramp — driven by the runtime accent picker (default violet)
         cyanx: {
+          300: "rgb(var(--accent-300) / <alpha-value>)",
           400: "rgb(var(--accent-400) / <alpha-value>)",
           500: "rgb(var(--accent-500) / <alpha-value>)",
           600: "rgb(var(--accent-600) / <alpha-value>)",
         },
         accent: {
+          300: "rgb(var(--accent-300) / <alpha-value>)",
           400: "rgb(var(--accent-400) / <alpha-value>)",
           500: "rgb(var(--accent-500) / <alpha-value>)",
           600: "rgb(var(--accent-600) / <alpha-value>)",
+          ink: "rgb(var(--accent-ink) / <alpha-value>)",
         },
         signal: {
           ok: "rgb(var(--signal-ok) / <alpha-value>)",

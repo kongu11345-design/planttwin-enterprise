@@ -16,7 +16,11 @@ import Documents from "./pages/Documents";
 import Commissioning from "./pages/Commissioning";
 import Plc from "./pages/Plc";
 import Calibration from "./pages/Calibration";
+import SensorHealth from "./pages/SensorHealth";
 import CauseEffect from "./pages/CauseEffect";
+import ProcessFlow from "./pages/ProcessFlow";
+import Replay from "./pages/Replay";
+import Efficiency from "./pages/Efficiency";
 import AgentCentre from "./pages/AgentCentre";
 import AuditCentre from "./pages/AuditCentre";
 import Maintenance from "./pages/Maintenance";
@@ -28,7 +32,11 @@ import Settings from "./pages/Settings";
 export default function App() {
   return (
     <Routes>
-      <Route path="/" element={<Landing />} />
+      {/* Root goes straight into the twin. The marketing landing still exists at
+          /landing, but opening the prototype URL should land on the prototype,
+          not on a sign-in pitch. */}
+      <Route path="/" element={<Navigate to="/dashboard" replace />} />
+      <Route path="/landing" element={<Landing />} />
       <Route path="/login" element={<Auth />} />
       <Route element={<Layout />}>
         <Route path="/dashboard" element={<Dashboard />} />
@@ -47,7 +55,11 @@ export default function App() {
         <Route path="/commissioning" element={<Commissioning />} />
         <Route path="/plc" element={<Plc />} />
         <Route path="/calibration" element={<Calibration />} />
+        <Route path="/sensor-health" element={<SensorHealth />} />
         <Route path="/cause-effect" element={<CauseEffect />} />
+        <Route path="/flow" element={<ProcessFlow />} />
+        <Route path="/replay" element={<Replay />} />
+        <Route path="/efficiency" element={<Efficiency />} />
 
         <Route path="/agents" element={<AgentCentre />} />
         <Route path="/audit" element={<AuditCentre />} />

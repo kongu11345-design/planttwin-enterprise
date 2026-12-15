@@ -1,5 +1,6 @@
 import { NavLink, Outlet, useLocation } from "react-router-dom";
-import { useApp } from "../store/AppContext";
+import { ACCENT_PRESETS, useApp } from "../store/AppContext";
+import ErrorBoundary from "./ErrorBoundary";
 
 interface NavItem { to: string; label: string; icon: string }
 
@@ -10,6 +11,9 @@ const GROUPS: Array<{ title: string; items: NavItem[] }> = [
       { to: "/dashboard", label: "Dashboard", icon: "▦" },
       { to: "/plant", label: "3D Plant", icon: "◈" },
       { to: "/simulator", label: "3D Process Simulator", icon: "∿" },
+      { to: "/flow", label: "Process Flow Tracer", icon: "⇢" },
+      { to: "/replay", label: "Replay", icon: "⏵" },
+      { to: "/efficiency", label: "Efficiency", icon: "◍" },
       { to: "/loops", label: "Control Loops", icon: "⟳" },
       { to: "/alarms", label: "Alarm Investigation", icon: "⚑" },
     ],
@@ -31,6 +35,7 @@ const GROUPS: Array<{ title: string; items: NavItem[] }> = [
       { to: "/commissioning", label: "Commissioning Studio", icon: "⌁" },
       { to: "/plc", label: "Virtual PLC", icon: "▣" },
       { to: "/calibration", label: "Calibration Lab", icon: "◎" },
+      { to: "/sensor-health", label: "Sensor Health", icon: "♥" },
       { to: "/cause-effect", label: "Cause & Effect", icon: "⊞" },
     ],
   },
@@ -49,14 +54,14 @@ const GROUPS: Array<{ title: string; items: NavItem[] }> = [
 ];
 
 export default function Layout() {
-  const { dashboard, projectId, projects, setProjectId, operator, theme, toggleTheme } = useApp();
+  const { dashboard, projectId, projects, setProjectId, operator, theme, setTheme, accent, setAccent } = useApp();
   const loc = useLocation();
   return (
     <div className="flex h-full">
       <aside className="w-64 shrink-0 border-r border-slate-700/70 bg-navy-900 flex flex-col">
         <div className="px-4 py-4 border-b border-slate-700/70">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded grid place-items-center font-bold text-[#04120a] bg-cyanx-500">P</div>
+            <div className="w-8 h-8 rounded grid place-items-center font-bold text-accent-ink bg-cyanx-500">P</div>
             <div>
               <div className="text-sm font-bold text-slate-50 leading-tight tracking-tight">PlantTwin</div>
               <div className="text-2xs uppercase tracking-[0.18em] text-cyanx-400">Digital twin 3.0</div>
@@ -97,10 +102,11 @@ export default function Layout() {
           <div className="flex items-center gap-1.5">
             <span className="live-dot" />
             <span>API live</span>
-            <button onClick={toggleTheme} title="Toggle light / dark"
-              className="ml-auto px-2 py-0.5 rounded border border-slate-700 text-slate-300 hover:border-cyanx-500 hover:text-cyanx-400 transition-colors">
-              {theme === "dark" ? "☾ dark" : "☀ light"}
-            </button>
+            <span className="ml-auto font-mono text-2xs text-slate-500">{theme}</span>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <span className="w-2 h-2 rounded-full border border-slate-600" style={{ background: accent }} />
+            <span className="font-mono text-2xs text-slate-500">accent {accent}</span>
           </div>
           <div className="truncate">operator: {operator}</div>
         </div>
@@ -114,6 +120,40 @@ export default function Layout() {
             <span>{dashboard?.project.name ?? "Industrial Water Treatment Demonstration Plant"}</span>
           </div>
           <div className="flex items-center gap-3 text-2xs">
+            {/* Accent presets — a full custom picker lives in Settings. Clicking a
+                swatch rewrites the accent CSS ramp and persists the hex. */}
+            <div className="hidden sm:flex items-center gap-1 rounded border border-slate-700 px-1.5 py-1"
+              role="group" aria-label="Accent colour">
+              {ACCENT_PRESETS.map((p) => (
+                <button key={p.id} type="button" onClick={() => setAccent(p.hex)}
+                  aria-label={`Accent ${p.label}`} aria-pressed={accent.toUpperCase() === p.hex}
+                  title={`Accent: ${p.label} ${p.hex}`}
+                  className={`w-3.5 h-3.5 rounded-full border transition-transform ${
+                    accent.toUpperCase() === p.hex
+                      ? "border-slate-100 scale-110"
+                      : "border-transparent opacity-70 hover:opacity-100"}`}
+                  style={{ background: p.hex }} />
+              ))}
+            </div>
+            {/* Colour mode. Two explicit states rather than one button whose label
+                could be read as either the current mode or the target. */}
+            <div className="flex items-center rounded border border-slate-700 overflow-hidden"
+              role="group" aria-label="Colour mode">
+              <button type="button" onClick={() => setTheme("dark")} aria-pressed={theme === "dark"}
+                title="Dark mode"
+                className={`px-2.5 py-1 transition-colors ${theme === "dark"
+                  ? "bg-slate-600 text-slate-50 font-medium"
+                  : "text-slate-400 hover:text-slate-200"}`}>
+                ☾ dark
+              </button>
+              <button type="button" onClick={() => setTheme("light")} aria-pressed={theme === "light"}
+                title="Light mode"
+                className={`px-2.5 py-1 border-l border-slate-700 transition-colors ${theme === "light"
+                  ? "bg-slate-600 text-slate-50 font-medium"
+                  : "text-slate-400 hover:text-slate-200"}`}>
+                ☀ light
+              </button>
+            </div>
             <span className="px-2 py-0.5 rounded border border-signal-warn/40 text-signal-warn">
               SYNTHETIC DEMO DATA
             </span>
@@ -121,7 +161,10 @@ export default function Layout() {
           </div>
         </header>
         <main className="flex-1 overflow-auto scroll-thin" key={loc.pathname}>
-          <Outlet />
+          {/* keyed on the route so a failed page resets when you navigate away */}
+          <ErrorBoundary key={loc.pathname}>
+            <Outlet />
+          </ErrorBoundary>
         </main>
       </div>
     </div>

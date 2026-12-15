@@ -24,7 +24,7 @@ black/light industrial theme system.
 | Path | Contents |
 | --- | --- |
 | `apps/api` | FastAPI backend: document engine, 7-agent orchestrator, twin package (process model, PID, PLC, commissioning, instrument library), reporting, observability; `tests/` pytest suite and `smoke.py` end-to-end check |
-| `apps/web` | React 19 + TypeScript + Vite + React Three Fiber frontend (24 routes); `src/plant/layout.test.ts` vitest suite |
+| `apps/web` | React 19 + TypeScript + Vite + React Three Fiber frontend (28 routes); `src/plant/layout.test.ts` vitest suite |
 | `sample-data` | Generated on first boot: `pid-drawings/WTP-PID-001_RevA.pdf`, `_RevB.pdf`, `general-arrangement/WTP-GA-001.pdf` |
 | `scripts` | `check_physics.py` headless physics regression |
 | `docs` | Architecture, data model, agent workflow, assumptions, deployment, attribution, demonstration script |
@@ -33,18 +33,62 @@ black/light industrial theme system.
 
 ---
 
-## Routes (24)
+## Routes (28)
 
-**Process** — `/` landing · `/dashboard` · `/plant` (3D twin) · `/simulator` (3D process
-simulator) · `/loops` (control loops and PID lab) · `/alarms` (alarm investigation)
+**Process** — `/landing` (public landing; `/` redirects to `/dashboard`) · `/dashboard` ·
+`/plant` (3D twin) · `/simulator` (3D process simulator) · `/loops` (control loops and
+PID lab) · `/alarms` (alarm investigation) · `/flow` (process flow tracer) · `/replay`
+(trace replay) · `/efficiency` (plant efficiency)
 
 **Engineering** — `/pid` (P&ID viewer) · `/registers` · `/library` (equipment library) ·
 `/thread` (digital thread) · `/revisions` · `/documents` (document register)
 
 **Commissioning** — `/commissioning` (studio) · `/plc` (virtual PLC) · `/calibration` ·
-`/cause-effect` · `/maintenance` · `/training`
+`/sensor-health` (replacement audit) · `/cause-effect` · `/maintenance` · `/training`
 
 **Operations** — `/agents` · `/audit` · `/reports` · `/ops` · `/settings` · `/login`
+
+### Sensor health & replacement audit
+
+`GET /api/projects/{id}/twin/sensor-health` (page `/sensor-health`) ranks every field
+device (transmitters, gauges, analysers, valves — 21 instruments) by:
+
+- **as-found calibration error** from the same synthetic five-point record as the
+  Calibration Lab, compared with the instrument's own accuracy tolerance;
+- **simulated service age** from a deterministic vintage (2012–2024) against a nominal
+  life (transmitter 10 y, analyser 8 y, gauge 8 y, valve 12 y);
+- **register/document findings** already seeded for the tag (duplicate tag, missing
+  manufacturer reference, unmapped 3D object, revision removed, …).
+
+Rules: `replace` (error > tolerance and > 2× tolerance), `recalibrate` (error > tolerance,
+within 2×), `plan_replacement` (in tolerance but aged past service life), `ok`. Every
+number is labelled **simulated** — the vintage is a stand-in for an asset register the
+demonstration does not have. Each item lists the replacement description and can raise a
+work order directly.
+
+### Interface colour and theme
+
+Dark (default) and light themes are persisted in `localStorage` (`pt_theme`). The accent
+colour is independent: six presets (Ultraviolet default `#8B5CF6`, Signal amber, Ice teal,
+Hot rose, Acid lime, Molten orange) plus any custom `#RRGGBB` in **Settings → Appearance**
+or the header swatches. `AppContext` derives a 300/400/500/600 ramp and an ink colour
+(white or near-black by luminance) into CSS variables, persisted as `pt_accent`, so
+buttons, links, focus rings, charts, SVG instrument art and the 3D selection highlight
+all follow the choice. Status colours (green / amber / orange / red) stay fixed so alarm
+meaning never changes.
+
+### 3D material replicas
+
+`src/plant/materials.ts` maps each `equipment.material` value recorded in the register to
+a PBR descriptor: SS316 (wetted pipework, valves, instrument housings), SS304 (cabinets,
+HMI), painted cast iron (pump/motor frames, blower), CS + epoxy liner (TK-101, TK-102,
+FLT-101 — translucent shell showing the green liner), HDPE (TK-201 natural translucent),
+PVDF (DP-201/FT-201/NRV-201 off-white), SS316 tubes / CS shell (HX-101, shell tints with
+temperature), concrete with acid-resistant coating (CIV-001). The scene adds in-scene
+image-based lighting built from lightformers (no external HDR download), a soft key light
+with shadows, contact shadows and a procedural concrete yard texture. Shapes remain
+original parametric replicas, not vendor CAD; the material legend is in the `/plant`
+sidebar and the material + designation + note appear in the equipment properties panel.
 
 ---
 

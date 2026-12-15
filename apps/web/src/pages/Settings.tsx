@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { api } from "../api/client";
 import { useAsync } from "../hooks/useAsync";
-import { useApp } from "../store/AppContext";
+import { ACCENT_PRESETS, DEFAULT_ACCENT, useApp } from "../store/AppContext";
 import { Card, SectionTitle, Spinner } from "../components/ui";
 
 export default function Settings() {
-  const { projectId, dashboard, operator, setOperator, refresh } = useApp();
+  const { projectId, dashboard, operator, setOperator, refresh, theme, setTheme, accent, setAccent } = useApp();
   const [health, setHealth] = useState<Awaited<ReturnType<typeof api.health>> | null>(null);
   const [msg, setMsg] = useState("");
   const audit = useAsync(() => api.auditLog(projectId!, 25), [projectId], !!projectId);
@@ -29,6 +29,47 @@ export default function Settings() {
             <Row k="Description" v={dashboard?.project.description ?? "—"} />
             <Row k="Data source" v={dashboard?.data_source ?? "—"} />
           </div>
+        </Card>
+
+        <Card title="Appearance">
+          <div className="text-2xs uppercase tracking-wider text-slate-400 mb-2">Interface accent</div>
+          <div className="flex flex-wrap gap-2">
+            {ACCENT_PRESETS.map((p) => (
+              <button key={p.id} type="button" onClick={() => setAccent(p.hex)}
+                aria-pressed={accent.toUpperCase() === p.hex}
+                className={`flex items-center gap-2 rounded border px-2 py-1.5 text-xs transition-colors ${
+                  accent.toUpperCase() === p.hex
+                    ? "border-accent-500 bg-accent-500/10 text-slate-100"
+                    : "border-slate-700 text-slate-400 hover:border-slate-500 hover:text-slate-200"}`}>
+                <span className="w-3.5 h-3.5 rounded-full border border-white/20" style={{ background: p.hex }} />
+                {p.label}
+              </button>
+            ))}
+          </div>
+          <div className="flex flex-wrap items-center gap-3 mt-3">
+            <label className="flex items-center gap-2 text-xs text-slate-400">
+              Custom colour
+              <input type="color" value={accent} onChange={(e) => setAccent(e.target.value)}
+                className="h-8 w-12 rounded border border-slate-700 bg-transparent cursor-pointer"
+                aria-label="Custom accent colour" />
+              <span className="font-mono text-2xs text-slate-500">{accent}</span>
+            </label>
+            <button type="button" className="btn text-xs" onClick={() => setAccent(DEFAULT_ACCENT)}>
+              Reset accent
+            </button>
+          </div>
+          <div className="flex items-center gap-2 mt-4 text-xs text-slate-400">
+            <span>Theme</span>
+            <button type="button" className={`btn text-2xs ${theme === "dark" ? "border-accent-500 text-accent-400" : ""}`}
+              onClick={() => setTheme("dark")}>dark</button>
+            <button type="button" className={`btn text-2xs ${theme === "light" ? "border-accent-500 text-accent-400" : ""}`}
+              onClick={() => setTheme("light")}>light</button>
+          </div>
+          <p className="text-[11px] text-slate-500 mt-3">
+            The accent ramp derives light and dark variants from one hex, persists in this browser, and drives buttons,
+            links, charts and 3D selection highlights. Status colours (green / amber / orange / red) stay fixed so
+            alarm meaning never changes.
+          </p>
         </Card>
 
         <Card title="Operator and environment">

@@ -37,15 +37,21 @@ const LOOP_LABELS: Record<string, string> = {
 
 function toLive(s: TSimState | null): LiveSnapshot | undefined {
   if (!s) return undefined;
+  // `process` is not uniform: flow/level/temperature/pressure are sensor objects
+  // ({ value, unit, alarm }), while filter_dp and distribution_pressure are bare
+  // floats. Read both shapes rather than assuming one.
+  const num = (v: unknown): number =>
+    typeof v === "number" ? v : ((v as { value?: number } | undefined)?.value ?? 0);
+  const pump = s.actuators["P-101A"] as { running?: boolean } | boolean | undefined;
   return {
-    flow: s.process.flow.value,
-    level: s.process.level.value,
-    temperature: s.process.temperature.value,
-    pressure: s.process.pressure.value,
-    fcv: s.actuators["FCV-101"] ?? 0,
-    tcv: s.actuators["TCV-101"] ?? 0,
-    pumpRunning: !!s.actuators["P-101A_RUN"],
-    filterDp: s.process.filter_dp?.value ?? 0,
+    flow: num(s.process.flow),
+    level: num(s.process.level),
+    temperature: num(s.process.temperature),
+    pressure: num(s.process.pressure),
+    fcv: (s.actuators["FCV-101"] as number) ?? 0,
+    tcv: (s.actuators["TCV-101"] as number) ?? 0,
+    pumpRunning: typeof pump === "boolean" ? pump : !!pump?.running,
+    filterDp: num(s.process.filter_dp),
     alarmTags: s.alarms.filter((a) => !a.acked).map((a) => a.tag),
   };
 }
@@ -71,6 +77,15 @@ export default function ProcessSimulator() {
   const [equipment, setEquipment] = useState<PlantEquip[]>(FALLBACK_PLANT);
   const [chart, setChart] = useState<"process" | "actuators">("process");
   const timer = useRef<number | null>(null);
+  // Mirrors `playing` synchronously. A /step already in flight when Pause is
+  // clicked resolves after the pause response and carries running:true; without
+  // this guard it overwrote the paused snapshot and the button bar flipped back
+  // to "running" while the model was held.
+  const playingRef = useRef(false);
+  // Same idea for the run id: reset mints a new run and retires the old one, so
+  // a /step still in flight against the old id answers 404. Without this check
+  // that stale 404 stopped the fresh run at t=0.
+  const runIdRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (!projectId) return;
@@ -102,6 +117,7 @@ export default function ProcessSimulator() {
     try {
       const s = await simApi.start(projectId, sc, 1.0);
       setState(s); setRunId(s.run_id); setScenario(sc); setPlaying(true);
+      playingRef.current = true; runIdRef.current = s.run_id;
       refresh();
     } catch (e) { setError(String((e as Error).message)); }
     finally { setBusy(false); }
@@ -114,9 +130,15 @@ export default function ProcessSimulator() {
     const tick = async () => {
       try {
         const s = await simApi.step(projectId, runId, speed, 1.0);
-        if (alive) setState(s);
+        // drop responses that land after the operator hit Pause/E-STOP, or that
+        // belong to a run id reset has already retired
+        if (alive && playingRef.current && runIdRef.current === runId) setState(s);
       } catch (e) {
-        if (alive) { setError(String((e as Error).message)); setPlaying(false); }
+        if (alive && playingRef.current && runIdRef.current === runId) {
+          setError(String((e as Error).message));
+          playingRef.current = false;
+          setPlaying(false);
+        }
       }
     };
     timer.current = window.setInterval(tick, 1000);
@@ -146,7 +168,9 @@ export default function ProcessSimulator() {
         { label: "Flow m³/h", values: h.map((p) => p.flow ?? 0), color: "rgb(var(--signal-ok))" },
         { label: "Pressure bar", values: h.map((p) => p.pressure ?? 0), color: "rgb(var(--signal-ok))", dashed: true },
         { label: "Level %", values: h.map((p) => p.level ?? 0), color: "rgb(var(--signal-warn))", axis: "right" as const },
-        { label: "Temp °C", values: h.map((p) => p.temperature ?? 0), color: "rgb(var(--signal-high))", axis: "right" as const },
+        // the historian writes `temp`; the sensor object calls it `temperature`.
+        // Read both so the series is the real trace and not a flat zero line.
+        { label: "Temp °C", values: h.map((p) => p.temp ?? p.temperature ?? 0), color: "rgb(var(--signal-high))", axis: "right" as const },
       ],
       sp: state?.loops["FIC-101"]?.sp,
     };
@@ -156,8 +180,30 @@ export default function ProcessSimulator() {
     try { setState(await fn()); } catch (e) { setError(String((e as Error).message)); }
   }
 
+  async function resetRun() {
+    if (!projectId || !runId) return;
+    setError("");
+    // re-key now so any /step already in flight against the retiring id is
+    // ignored instead of being treated as a failure of the new run
+    runIdRef.current = null;
+    try {
+      const s = await simApi.reset(projectId, runId);
+      // Reset mints a fresh run id and retires the old one from the server
+      // registry. Without following it every later step answered 404 and the
+      // run sat still at t=0.
+      setState(s); setRunId(s.run_id);
+      runIdRef.current = s.run_id;
+      playingRef.current = true; setPlaying(true);
+      refresh();
+    } catch (e) {
+      runIdRef.current = runId;
+      setError(String((e as Error).message));
+    }
+  }
+
   async function emergencyStop() {
     if (!projectId || !runId) return;
+    playingRef.current = false;
     setPlaying(false);
     try {
       await simApi.pause(projectId, runId);
@@ -215,15 +261,17 @@ export default function ProcessSimulator() {
           {runId ? "Restart run" : "Start"}
         </button>
         <button className="btn" disabled={!runId || !running}
-          onClick={() => { setPlaying(false); if (projectId && runId) act(() => simApi.pause(projectId, runId)); }}>
+          onClick={() => { playingRef.current = false; setPlaying(false); if (projectId && runId) act(() => simApi.pause(projectId, runId)); }}>
           Pause
         </button>
-        <button className="btn" disabled={!runId || running || !playing}
-          onClick={() => { setPlaying(true); if (projectId && runId) act(() => simApi.resume(projectId, runId)); }}>
+        {/* Resume keys off the model's own run flag. Gating it on the local
+            `playing` flag as well left it disabled after every pause, because
+            pausing clears both - the button never came back. */}
+        <button className="btn" disabled={!runId || running}
+          onClick={() => { playingRef.current = true; setPlaying(true); if (projectId && runId) act(() => simApi.resume(projectId, runId)); }}>
           Resume
         </button>
-        <button className="btn" disabled={!runId}
-          onClick={() => { setPlaying(false); if (projectId && runId) act(() => simApi.reset(projectId, runId)); }}>
+        <button className="btn" disabled={!runId} onClick={resetRun}>
           Reset
         </button>
         <button className="btn-danger" disabled={!runId} onClick={emergencyStop}>
@@ -249,9 +297,9 @@ export default function ProcessSimulator() {
             <option key={s.id} value={s.id}>{s.name}</option>
           ))}
         </select>
-        <span className={`inline-flex items-center gap-1.5 text-2xs ${playing ? "text-signal-ok" : "text-slate-400"}`}>
-          <span className={playing ? "live-dot" : "w-1.5 h-1.5 rounded-full bg-slate-600"} />
-          {playing ? "running" : "held"}
+        <span className={`inline-flex items-center gap-1.5 text-2xs ${playing && running ? "text-signal-ok" : "text-slate-400"}`}>
+          <span className={playing && running ? "live-dot" : "w-1.5 h-1.5 rounded-full bg-slate-600"} />
+          {playing && running ? "running" : "held"}
         </span>
       </div>
 
@@ -329,6 +377,12 @@ export default function ProcessSimulator() {
               setpointLine={chart === "process" && series.sp != null
                 ? { value: series.sp, label: `FIC SP ${series.sp.toFixed(1)}` } : undefined} />
             <Legend items={series.series.map((s) => ({ label: s.label, color: s.color, dashed: s.dashed }))} />
+            {runId && history.length < 2 && (
+              <div className="text-2xs text-slate-500 mt-1">
+                Historian records one point every 5 simulated seconds — the first trace point lands at t = 5 s
+                and a line needs two.
+              </div>
+            )}
           </Card>
         </div>
 
@@ -361,7 +415,7 @@ export default function ProcessSimulator() {
                   </div>
                   <div className="mt-1.5"><Bar pct={l.out} /></div>
                   <div className="mt-1.5 flex items-center gap-2">
-                    <input type="range" className="flex-1 accent-[#59a96a]" min={-1} max={1}
+                    <input type="range" className="flex-1 accent-[rgb(var(--accent-500))]" min={-1} max={1}
                       step={0.1}
                       value={0}
                       onChange={(e) => {
@@ -389,14 +443,22 @@ export default function ProcessSimulator() {
                 ["Temperature", p?.temperature, "°C"],
                 ["Pressure", p?.pressure, "bar(g)"],
                 ["Filter dP", p?.filter_dp, "bar"],
-                ["Level (m)", p?.level_m, "m"],
+                ["Level (m)", p?.level?.metres, "m"],
               ].map(([label, val, unit]) => {
-                const v = val as { value: number; alarm?: string | null; label?: string } | undefined;
+                // A bare float (filter_dp) and a sensor object ({value, alarm})
+                // both arrive in `process`; normalise before formatting, or the
+                // float path calls .toFixed on undefined and unmounts the page.
+                const raw = val as
+                  | number
+                  | { value: number; alarm?: string | null; label?: string }
+                  | undefined;
+                const v = typeof raw === "number" ? { value: raw } : raw;
                 return (
                   <div key={String(label)} className="panel-flat px-2.5 py-2">
                     <div className="text-2xs text-slate-500">{String(label)}</div>
                     <div className={`text-base font-mono tabular-nums ${v?.alarm ? "text-signal-trip" : "text-slate-100"}`}>
-                      {v ? v.value.toFixed(2) : "—"} <span className="text-2xs text-slate-500">{String(unit)}</span>
+                      {v && Number.isFinite(v.value) ? v.value.toFixed(2) : "—"}{" "}
+                      <span className="text-2xs text-slate-500">{String(unit)}</span>
                     </div>
                     {v?.label && <div className="text-2xs text-slate-600">{v.label}</div>}
                   </div>
@@ -415,7 +477,15 @@ export default function ProcessSimulator() {
                 <div key={tag} className="flex items-center justify-between">
                   <span className="text-slate-400">{tag}</span>
                   <span className="text-slate-100">
-                    {typeof v === "boolean" ? (v ? "ENERGISED" : "de-energised") : `${Number(v).toFixed(1)}`}
+                    {typeof v === "boolean" ? (v ? "ENERGISED" : "de-energised")
+                      : typeof v === "number" ? v.toFixed(1)
+                      // pump drives arrive as an object, not a number - Number(v) on one of
+                      // those printed NaN in the list
+                      : v && typeof v === "object"
+                        ? `${(v as { running?: boolean }).running ? "running" : "stopped"}`
+                          + `${(v as { speed?: number }).speed != null ? ` · ${(v as { speed: number }).speed.toFixed(0)} %` : ""}`
+                          + `${(v as { health?: number }).health != null ? ` · health ${(v as { health: number }).health.toFixed(2)}` : ""}`
+                        : String(v)}
                   </span>
                 </div>
               ))}
@@ -496,8 +566,9 @@ export default function ProcessSimulator() {
                 <ul className="space-y-0.5">
                   {investigation.candidates.map((c) => (
                     <li key={c.cause} className="text-2xs">
-                      <span className={`font-mono ${c.confidence === "high" ? "text-signal-ok"
-                        : c.confidence === "medium" ? "text-signal-warn" : "text-slate-400"}`}>
+                      {/* the engine ranks causes as primary / secondary; older wording was high / medium */}
+                      <span className={`font-mono ${/^(primary|high)$/.test(c.confidence) ? "text-signal-ok"
+                        : /^(secondary|medium)$/.test(c.confidence) ? "text-signal-warn" : "text-slate-400"}`}>
                         [{c.confidence}]
                       </span>{" "}
                       <span className="text-slate-200">{c.cause}</span>

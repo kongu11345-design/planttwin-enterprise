@@ -141,9 +141,12 @@ export function LineChart({
       <line x1={PAD.l} x2={PAD.l + innerW} y1={PAD.t + innerH} y2={PAD.t + innerH}
         stroke="rgb(var(--ink-600))" strokeWidth={1} />
 
-      {yLabel && <text x={10} y={PAD.t + 8} fontSize={9} fill="rgb(var(--ink-400))">{yLabel}</text>}
+      {/* unit label sits bottom-left, clear of the top tick it used to collide with */}
+      {yLabel && <text x={8} y={h - 6} fontSize={9} fill="rgb(var(--ink-400))"
+        fontFamily="ui-monospace, monospace">{yLabel}</text>}
       {y2Label && right.length > 0 && (
-        <text x={W - PAD.r + 4} y={PAD.t + 8} fontSize={9} fill="rgb(var(--ink-400))">{y2Label}</text>
+        /* sits above the first right-hand tick rather than on top of it */
+        <text x={W - PAD.r + 4} y={PAD.t - 3} fontSize={9} fill="rgb(var(--ink-400))">{y2Label}</text>
       )}
       {xLabel && (
         <text x={PAD.l + innerW} y={h - 6} fontSize={9} textAnchor="end" fill="rgb(var(--ink-400))">

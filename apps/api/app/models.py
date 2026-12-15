@@ -297,9 +297,34 @@ class LoopConfig(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
+class RunHistory(Base):
+    """A recorded trace from one run, so it can be replayed after the tab closes.
+
+    Kept in its own table rather than a column on `sim_runs`: the historian is a
+    separate concern, and adding a column to a table that already exists in a
+    deployed SQLite file would need a migration this build does not carry.
+    """
+    __tablename__ = "run_history"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id"), index=True)
+    run_id: Mapped[str] = mapped_column(String(40), index=True)
+    scenario: Mapped[str] = mapped_column(String(60))
+    label: Mapped[str] = mapped_column(String(120), default="")
+    kind: Mapped[str] = mapped_column(String(30), default="recorded")   # recorded | re-simulated
+    points: Mapped[list | None] = mapped_column(JSON, nullable=True)
+    length: Mapped[int] = mapped_column(Integer, default=0)
+    sample_s: Mapped[float] = mapped_column(Float, default=1.0)
+    duration_s: Mapped[float] = mapped_column(Float, default=0.0)
+    alarm_count: Mapped[int] = mapped_column(Integer, default=0)
+    alarms: Mapped[list | None] = mapped_column(JSON, nullable=True)
+    actor: Mapped[str] = mapped_column(String(120), default="web.operator")
+    simulated: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
 class CommissioningRun(Base):
     __tablename__ = "commissioning_runs"
-
     id: Mapped[int] = mapped_column(primary_key=True)
     project_id: Mapped[int] = mapped_column(ForeignKey("projects.id"), index=True)
     kind: Mapped[str] = mapped_column(String(40))          # fat | sat | stroke | pump | loop_check | calibration

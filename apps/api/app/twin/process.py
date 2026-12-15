@@ -41,6 +41,14 @@ TANK_HEIGHT_M = 8.0
 TK102_AREA_M2 = 40.0
 TK102_HEIGHT_M = 6.0
 
+# How many historian samples travel back on a live payload. The trend chart
+# shows 180; a little headroom lets a slow client keep its window filled.
+HISTORY_TAIL = 200
+
+# Historian cadence in simulated seconds. Sampled on a time boundary, not on a
+# step count: a count-based rule gave different spacing at 1x, 2x and 5x.
+SAMPLE_S = 5.0
+
 PUMP_A_BAR = 8.5             # shut-off head at 100 % speed, bar
 PUMP_B = 0.0008              # pump curve curvature, bar/(m3/h)^2
 P_STATIC_BAR = 0.5           # static head seen by the pump
@@ -366,6 +374,8 @@ class PlantState:
     q_process: float = 55.0
     q_recirc: float = 0.0
     q_outlet: float = 55.0
+    # chemical dosing is metered in litres per hour, the way a metering pump is
+    # rated and the way FT-201 reads — not in m3/h like the process streams
     q_dose: float = 4.0
     # filter
     filter_dp: float = 0.18
@@ -438,6 +448,7 @@ class Plant:
         # prime the loops so t=0 is already near steady state
         self.s.fcv_pos = 55.0
         self.s.pcv_pos = 0.0
+        self._next_sample = SAMPLE_S
         self._prime()
 
     # -- helpers ------------------------------------------------------------
@@ -460,6 +471,7 @@ class Plant:
         self.run.alarm_keys = set()
         self.run.alarms = []
         self.run.history = []
+        self._next_sample = SAMPLE_S
         self.run.events = [{"t": 0.0, "kind": "start",
                             "message": f"Simulation run {self.run.run_id} started - "
                                        f"scenario {self.run.scenario}"}]
@@ -735,9 +747,15 @@ class Plant:
             if not self.run.running:
                 break
             self._integrate(self.dt * speed)
-            if self.run.steps % max(1, int(5 / max(speed, 0.1))) == 0:
+            # one historian point per SAMPLE_S of simulated time, at every speed
+            if self.run.t + 1e-9 >= self._next_sample:
                 self._snapshot()
-        return self.snapshot(history=False)
+                while self._next_sample <= self.run.t + 1e-9:
+                    self._next_sample += SAMPLE_S
+        # The trend chart is fed from this payload, so the step response has to
+        # carry the trace. Returning history=False here left the client with an
+        # empty series that rendered as a single point at the left edge.
+        return self.snapshot(tail=HISTORY_TAIL)
 
     def pause(self) -> None:
         self.run.running = False
@@ -755,6 +773,7 @@ class Plant:
         self.s = fresh.s
         self.loops = fresh.loops
         self.sp = fresh.sp
+        self._next_sample = fresh._next_sample
         self.run.event("reset", "Simulation reset to initial conditions")
 
     def set_setpoint(self, loop: str, value: float) -> dict:
@@ -763,7 +782,7 @@ class Plant:
         lo, hi = _sp_limits(loop)
         self.sp[loop] = _clamp(value, lo, hi)
         self.run.event("setpoint", f"{loop} setpoint set to {self.sp[loop]:.2f}")
-        return self.snapshot(history=False)
+        return self.snapshot(tail=HISTORY_TAIL)
 
     def set_mode(self, loop: str, mode: str, output: float | None = None) -> dict:
         pid = self.loops[loop]
@@ -773,7 +792,7 @@ class Plant:
         else:
             pid.set_auto()
             self.run.event("mode", f"{loop} to AUTO (bumpless)")
-        return self.snapshot(history=False)
+        return self.snapshot(tail=HISTORY_TAIL)
 
     def _snapshot(self) -> None:
         s = self.s
@@ -795,7 +814,7 @@ class Plant:
         if len(self.run.history) > 3000:
             del self.run.history[:1000]
 
-    def snapshot(self, history: bool = True) -> dict:
+    def snapshot(self, history: bool = True, tail: int = 240) -> dict:
         s = self.s
         return {
             "run_id": self.run.run_id,
@@ -844,7 +863,7 @@ class Plant:
             "alarms": [a.as_dict() for a in self.run.alarms[-40:]],
             "active_alarms": len(self.run.alarm_keys),
             "events": self.run.events[-40:],
-            "history": self.run.history[-600:] if history else [],
+            "history": self.run.history[-tail:] if history else [],
         }
 
 

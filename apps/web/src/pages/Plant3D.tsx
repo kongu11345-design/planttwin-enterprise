@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { api } from "../api/client";
 import { useAsync } from "../hooks/useAsync";
 import { FALLBACK_PLANT, ZONE_CAMERA, ZONE_COLORS, equipToPlant, type PlantEquip } from "../plant/layout";
+import { MATERIAL_LEGEND, materialFor } from "../plant/materials";
 import { useApp } from "../store/AppContext";
 import { PlantScene, type FocusSpec, type ViewPreset } from "../viewer3d/PlantScene";
 import { Badge } from "../components/ui";
@@ -129,8 +130,21 @@ export default function Plant3D() {
             <button onClick={screenshot} className="btn w-full text-xs">Capture screenshot</button>
             <button onClick={reset} className="btn w-full text-xs">Reset view</button>
           </div>
+          <div className="pt-1 border-t border-slate-800">
+            <div className="text-[10px] uppercase tracking-wider text-slate-500 mb-1.5">Material replica legend</div>
+            <div className="space-y-1">
+              {MATERIAL_LEGEND.map((m) => (
+                <div key={m.key} className="flex items-center gap-1.5 text-[10px] text-slate-400" title={m.note}>
+                  <span className="w-2.5 h-2.5 rounded-sm border border-white/15 shrink-0"
+                    style={{ background: m.color, boxShadow: m.liner ? `inset 0 0 0 1.5px ${m.liner}` : undefined }} />
+                  <span className="truncate">{m.label}</span>
+                </div>
+              ))}
+            </div>
+          </div>
           <div className="text-[10px] text-slate-500 leading-relaxed pt-1 border-t border-slate-800">
             Dimensions are assumed demonstration values. Models are original parametric assets, not manufacturer CAD.
+            Each item renders in a visual replica of the material recorded in the equipment register.
           </div>
         </div>
 
@@ -176,6 +190,14 @@ export default function Plant3D() {
                 <Row k="Category" v={selectedEq.category.replaceAll("_", " ")} />
                 <Row k="3D object" v={selectedEq.tag} />
                 <Row k="Position" v={`${selectedEq.x}, ${selectedEq.y}, ${selectedEq.z} m`} />
+                <Row k="Material" v={selectedEq.material || "not recorded"} />
+                {selectedEq.product && <Row k="Product" v={selectedEq.product} />}
+                {selectedEq.material && (
+                  <div className="border border-slate-800 rounded px-2 py-1.5 mt-1">
+                    <div className="text-[10px] text-slate-500">{materialFor(selectedEq.material).standard}</div>
+                    <div className="text-[10px] text-slate-400 mt-0.5 leading-relaxed">{materialFor(selectedEq.material).note}</div>
+                  </div>
+                )}
                 {selectedTag && <Row k="Register" v={selectedTag.category} />}
                 {selectedTag && <Row k="Description" v={selectedTag.description} />}
                 {selectedTag && <Row k="PLC I/O" v={selectedTag.plc_io_ref || "—"} />}

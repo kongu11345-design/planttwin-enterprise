@@ -64,3 +64,28 @@ def test_simulation_scenarios():
     assert clog["final"]["filter_dp_bar"] > 0.2
     drift = run_scenario("transmitter_drift", steps=50)
     assert abs(drift["final"]["pt101_reading_bar"] - drift["final"]["pressure_raw_bar"]) > 0.01
+
+
+def test_sensor_health_audit():
+    from app.twin import sensor_health
+
+    report = sensor_health.audit({"PT-101": [{"code": "AUD-DUP-PT-101"}]})
+    assert report["simulated"] is True
+    assert report["summary"]["total"] == 21
+    assert report["summary"]["total"] == sum(report["summary"][k] for k in
+                                             ("replace", "recalibrate", "plan_replacement", "ok"))
+    # ranking: replace first, descending error ratio inside a status band
+    assert [i["status"] for i in report["items"][:1]] == ["replace"]
+    ratios = [i["error_ratio"] for i in report["items"] if i["status"] == "replace"]
+    assert ratios == sorted(ratios, reverse=True)
+    replace_tags = {i["tag"] for i in report["items"] if i["status"] == "replace"}
+    assert replace_tags == {"PT-101", "PT-102", "LT-102"}
+    plan = {i["tag"] for i in report["items"] if i["status"] == "plan_replacement"}
+    assert plan == {"DPT-101"}
+    # record issues attached to the matching tag only
+    pt101 = next(i for i in report["items"] if i["tag"] == "PT-101")
+    assert pt101["record_issues"] == [{"code": "AUD-DUP-PT-101"}]
+    assert report["summary"]["with_record_issues"] == 1
+    # deterministic vintage
+    assert pt101["simulated_install_year"] == 2020
+    assert pt101["age_years"] == report["audit_year"] - 2020

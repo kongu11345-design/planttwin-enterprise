@@ -14,6 +14,10 @@ export interface PlantEquip {
   category: string;
   zone: string;
   x: number; y: number; z: number;
+  /** Construction material from the equipment register (drives the 3D replica). */
+  material?: string;
+  /** Linked catalogue product id, when the register has one. */
+  product?: string | null;
 }
 
 const raw: Array<[string, string, string, string, number, number, number]> = [
@@ -64,13 +68,37 @@ const raw: Array<[string, string, string, string, number, number, number]> = [
   ["CIV-003", "Backwash Blower", "pump", "Zone 07 Infrastructure", -2, 0, -8],
 ];
 
+/** Material recorded in the seeded equipment register, mirrored here so the
+ *  offline fallback still renders the same replica materials as the API data. */
+const MATERIAL_BY_TAG: Record<string, string> = {
+  "TK-101": "CS + epoxy liner",
+  "P-101A": "Cast iron", "P-101B": "Cast iron", "P-101C": "Cast iron",
+  "P-102": "Cast iron",
+  "ST-101": "SS316",
+  "PT-101": "SS316", "PI-101": "SS316", "FT-101": "SS316", "NRV-101": "SS316",
+  "FV-101": "SS316", "FLT-101": "CS + epoxy liner", "FCV-101": "SS316",
+  "FV-102": "SS316", "FT-102": "SS316", "DPT-101": "SS316", "PI-102": "SS316",
+  "TK-201": "HDPE", "LT-201": "SS316", "DP-201": "PVDF", "FT-201": "PVDF",
+  "NRV-201": "PVDF", "HX-101": "SS316 tubes / CS shell", "TCV-101": "SS316",
+  "TT-101": "SS316", "TI-101": "SS316", "TIC-101": "SS304",
+  "TK-102": "CS + epoxy liner", "LT-102": "SS316", "PT-102": "SS316",
+  "FT-103": "SS316", "FCV-102": "SS316",
+  "PLC-001": "SS304", "RIO-001": "SS304", "HMI-001": "SS304",
+  "SCADA-001": "—", "SW-001": "—", "JB-101": "SS316",
+  "CIV-001": "Concrete, acid-resistant coating", "CIV-002": "CS", "CIV-003": "Cast iron",
+};
+
 export const FALLBACK_PLANT: PlantEquip[] = raw.map(([tag, name, category, zone, x, y, z]) => ({
-  tag, name, category, zone, x, y, z,
+  tag, name, category, zone, x, y, z, material: MATERIAL_BY_TAG[tag],
 }));
 
 export function equipToPlant(e: Equipment): PlantEquip {
   const p = e.position ?? { x: 0, y: 0, z: 0 };
-  return { tag: e.tag, name: e.name, category: e.category, zone: e.zone, x: p.x, y: p.y, z: p.z };
+  return {
+    tag: e.tag, name: e.name, category: e.category, zone: e.zone,
+    x: p.x, y: p.y, z: p.z,
+    material: e.material, product: e.manufacturer_product_id,
+  };
 }
 
 export const ZONES = [...new Set(FALLBACK_PLANT.map((p) => p.zone))];
