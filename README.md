@@ -230,8 +230,8 @@ Measured against a live `uvicorn` instance and a built bundle, not asserted.
 | Twin health | 63.5 % completeness from transparent rules |
 | Reports | PDF 8.8 KB · XLSX 20.4 KB · PPTX 43.3 KB |
 | Simulation | primed at 55.0 m³/h, run IDs `SIM-…`, fault run raises `DEV-FIC-101` at 90 s |
-| Frontend | `tsc --noEmit` clean, `vite build` succeeds, 5 vitest tests pass |
-| Browser | headless Chrome loaded all 24 routes: 0 console errors, 0 page errors, WebGL canvas on `/plant` and `/simulator` |
+| Frontend | `tsc --noEmit` clean, `vite build` succeeds, 8 vitest tests pass |
+| Browser | headless Chrome loaded all 28 routes: 0 console errors, 0 page errors, WebGL canvas on `/plant` and `/simulator` |
 | Physics | `check_physics.py` green across all 15 scenarios |
 
 ---
@@ -239,12 +239,63 @@ Measured against a live `uvicorn` instance and a built bundle, not asserted.
 ## Screenshots
 
 Captured from the built bundle against the live API by headless Chrome, committed in
-`docs/screenshots/` — 24 files, one per route:
+`docs/screenshots/`.
 
-`landing` · `login` · `dashboard` · `plant` · `simulator` · `loops` · `alarms` · `pid` ·
-`registers` · `library` · `thread` · `revisions` · `documents` · `commissioning` · `plc` ·
-`calibration` · `cause-effect` · `agents` · `audit` · `maintenance` · `training` ·
-`reports` · `operations` · `settings`
+| Dashboard (dark, Ultraviolet accent) | 3D Process Simulator running |
+| --- | --- |
+| ![Dashboard](docs/screenshots/dashboard.png) | ![3D process simulator](docs/screenshots/simulator-running.png) |
+
+| Fault injection + investigation | Sensor health & replacement audit |
+| --- | --- |
+| ![Simulator fault](docs/screenshots/simulator-fault.png) | ![Sensor health](docs/screenshots/sensor-health.png) |
+
+| 3D plant — material replicas | Heat exchanger (SS316 tubes / CS shell) |
+| --- | --- |
+| ![3D plant materials](docs/screenshots/plant3d-materials.png) | ![HX-101](docs/screenshots/plant3d-hx.png) |
+
+| Accent colour picker (any `#RRGGBB`) | Light theme |
+| --- | --- |
+| ![Settings accent](docs/screenshots/settings-accent.png) | ![Light theme](docs/screenshots/theme-light.png) |
+
+More captures in `docs/screenshots/`: `landing` · `login` · `plant` · `plant3d-hdpe` ·
+`simulator` · `loops` · `alarms` · `pid` · `registers` · `library` · `thread` ·
+`revisions` · `documents` · `commissioning` · `plc` · `calibration` · `cause-effect` ·
+`process-flow` · `process-flow-fault` · `replay` · `efficiency` · `agents` · `audit` ·
+`maintenance` · `training` · `reports` · `operations` · `settings` · `theme-dark` ·
+`theme-light-efficiency` · `accent-rose`.
+
+## Run the prototype
+
+The GitHub link is the source and documentation; the live app runs locally (the FastAPI
+backend is a process, not a static site):
+
+```powershell
+# from a clone of the repository root (the folder containing START.bat)
+cd apps\api; python -m pip install -r requirements.txt; cd ..
+cd apps\web; npm install; npm run build; cd ..
+.\START.bat
+# web http://localhost:4173  ·  api http://localhost:8000/docs
+```
+
+The database seeds itself on first API start (41 equipment records, 38 tags, 35 findings,
+loop configuration, agent runs) — no migration step and no external service required.
+
+Manual start:
+
+```powershell
+# terminal 1
+cd apps\api
+python -m pip install -r requirements.txt
+python -m uvicorn app.main:app --host 0.0.0.0 --port 8000
+# terminal 2
+cd apps\web
+npm install
+npm run build
+npm run preview -- --port 4173
+```
+
+Requires Python 3.11+ and Node 20+. No API keys are needed; the LLM agents fall back to
+their deterministic local logic and the UI labels that state.
 
 ---
 
