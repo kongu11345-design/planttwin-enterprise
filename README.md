@@ -19,6 +19,34 @@ black/light industrial theme system.
 
 ---
 
+## Live prototype
+
+<!-- LIVE-URL:START -->
+**▶ Open the running prototype:** <https://bf137123c17bf9c6-103-170-161-9.serveousercontent.com/?serveo-skip-browser-warning=true>
+
+Quick links: [Dashboard](https://bf137123c17bf9c6-103-170-161-9.serveousercontent.com/dashboard?serveo-skip-browser-warning=true) · [3D Simulator](https://bf137123c17bf9c6-103-170-161-9.serveousercontent.com/simulator?serveo-skip-browser-warning=true) · [3D Plant](https://bf137123c17bf9c6-103-170-161-9.serveousercontent.com/plant?serveo-skip-browser-warning=true) · [Sensor health](https://bf137123c17bf9c6-103-170-161-9.serveousercontent.com/sensor-health?serveo-skip-browser-warning=true) · [Settings](https://bf137123c17bf9c6-103-170-161-9.serveousercontent.com/settings?serveo-skip-browser-warning=true) · [API docs](https://bf137123c17bf9c6-103-170-161-9.serveousercontent.com/docs?serveo-skip-browser-warning=true)
+<!-- LIVE-URL:END -->
+
+That URL is the **full application** — React frontend + FastAPI backend + seeded SQLite
+database — published through a tunnel from the operator's workstation. Verified through the
+public hostname with headless Chrome: `/` redirects to `/dashboard`, `/sensor-health` shows the
+simulated audit (PT-101, PT-102, LT-102 flagged), `/simulator` renders the WebGL canvas,
+15 API calls answered with 0 errors and 0 console errors.
+
+- **How it works:** one tunnel points at the Vite preview server on port 4173, which proxies
+  `/api/*` to FastAPI on 8000 (`preview.proxy` in `apps/web/vite.config.ts`), so the UI and the
+  API share one origin. The free Serveo tunnel shows a click-through warning page to browsers;
+  the `?serveo-skip-browser-warning=true` parameter sets the bypass cookie and redirects to the
+  clean URL. If you ever land on **Serveo Browser Warning**, press **Continue to Site**.
+- **What it is not:** a hosting deployment. The tunnel is alive only while the operator's
+  machine and the tunnel process stay up, and a free tunnel URL changes when it restarts.
+  Re-run `share-public.ps1` (under *Run the prototype*) to open a fresh tunnel, verify it,
+  rewrite this section and push.
+- **Permanent hosting:** deploy the `Dockerfile` / `docker-compose.yml` image to any container
+  host — the app needs no external service and no API key.
+
+---
+
 ## What is in this repository
 
 | Path | Contents |
@@ -297,6 +325,20 @@ npm run preview -- --port 4173
 Requires Python 3.11+ and Node 20+. No API keys are needed; the LLM agents fall back to
 their deterministic local logic and the UI labels that state.
 
+### Share the prototype on a public URL
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\share-public.ps1
+```
+
+`share-public.ps1` starts the API and the web preview if they are not running, opens a public
+tunnel to port 4173 (cloudflared quick tunnel with retries, localhost.run fallback), waits
+until `<tunnel>/api/health` returns `{"status":"ok"}`, rewrites the **Live prototype** block
+above and `LIVE_DEMO.md`, commits, and — when `GITHUB_TOKEN` is set (or `-Token` is passed) —
+pushes the PlantTwin-only history to GitHub as `main`. Use `-NoPush` to only print the URL,
+`-Provider cloudflared|lhr` to pick the tunnel. Keep the window open while the link is shared;
+closing it ends the public URL. Free tunnels rotate their hostname on restart.
+
 ---
 
 ## Docker
@@ -326,8 +368,9 @@ without a model provider.
 
 See `docs/deployment-guide.md`. The repo declares framework, start commands, ports, health
 endpoints, persistent storage and model-endpoint configuration so Infriqa Managed / Studio
-can discover the architecture. No public URL is claimed by this repository until one is
-actually provisioned, and no Infriqa API is invented or called.
+can discover the architecture. The **Live prototype** section lists the currently provisioned
+public tunnel URL (temporary, served from the operator's workstation); a permanent hosting
+URL has not been provisioned yet, and no Infriqa API is invented or called.
 
 ---
 
