@@ -6,16 +6,19 @@
 #      The Vite preview server proxies /api/* to 8000 (see apps/web/vite.config.ts
 #      preview.proxy), so ONE tunnel to 4173 serves both the UI and the API.
 #   2. Opens a public tunnel to 4173:
-#        a) cloudflared quick tunnel -> https://<words>.trycloudflare.com
-#           Cloudflare rate-limits quick-tunnel creation (HTTP 429) on some
-#           networks, so the script retries a few times and, after each
-#           creation, waits until the public DNS record resolves (checked via
-#           DNS-over-HTTPS at cloudflare-dns.com; the local resolver can lag)
-#           and https://<tunnel>/api/health answers {"status":"ok"}.
-#        b) localhost.run over ssh -> https://<id>.app.lhr.life (fallback).
-#           Uses `-- --output json` because the default text mode opens an
-#           alternate-screen TUI that renders nothing when stdout is a file.
-#           The free tier is bandwidth-throttled and rotates domains.
+#        a) serveo.net over ssh -> https://<id>.serveousercontent.com (auto
+#           order: tried first - it worked most reliably in testing). Serves
+#           non-browser clients and, for browsers, an HTML warning page that
+#           the ?serveo-skip-browser-warning=true query parameter (or cookie)
+#           bypasses - the script appends that parameter to the README links.
+#        b) cloudflared quick tunnel -> https://<words>.trycloudflare.com
+#           Cloudflare rate-limits quick-tunnel creation (HTTP 429) and the
+#           public DNS record can take minutes to appear, so the script retries
+#           twice, checks DNS over HTTPS and verifies /api/health before using it.
+#        c) localhost.run over ssh -> https://<id>.app.lhr.life (last resort;
+#           `-- --output json` is required because text mode opens an
+#           alternate-screen TUI that prints nothing to a redirected stdout;
+#           the free tier is heavily bandwidth-throttled).
 #   3. Writes the verified URL into README.md (between the LIVE-URL markers)
 #      and LIVE_DEMO.md, commits those files, and pushes the PlantTwin-only
 #      history to GitHub when a token is available (-Token, $env:GITHUB_TOKEN,
@@ -39,7 +42,7 @@
 param(
     [int]$WebPort = 4173,
     [int]$ApiPort = 8000,
-    [ValidateSet("auto", "cloudflared", "lhr")]
+    [ValidateSet("auto", "serveo", "cloudflared", "lhr")]
     [string]$Provider = "auto",
     [string]$Repo = "kongu11345-design/planttwin-enterprise",
     [string]$Token = "",
@@ -174,7 +177,7 @@ function Start-CloudflaredTunnel {
             return $null
         }
     }
-    for ($attempt = 1; $attempt -le 8; $attempt++) {
+    for ($attempt = 1; $attempt -le 2; $attempt++) {
         $log = Join-Path $workDir "cloudflared-last.log"
         Remove-Item $log, ($log + ".err") -ErrorAction SilentlyContinue
         $p = Start-Process -FilePath $exe -ArgumentList @("tunnel", "--url", "http://127.0.0.1:$WebPort", "--no-autoupdate") -RedirectStandardOutput $log -RedirectStandardError ($log + ".err") -PassThru -WindowStyle Hidden
@@ -193,13 +196,55 @@ function Start-CloudflaredTunnel {
             continue
         }
         Write-Host "  attempt $attempt : tunnel $u - waiting for public DNS + health..."
-        if (Wait-TunnelVerified $u 75 30) {
+        if (Wait-TunnelVerified $u 45 25) {
             return @{ Url = $u; Proc = $p; Name = "cloudflared"; Log = $log }
         }
         Write-Host "  attempt $attempt : $u did not come online - recycling"
         try { if (-not $p.HasExited) { $p.Kill() } } catch { }
         Start-Sleep -Seconds 4
     }
+    return $null
+}
+
+function Start-ServeoTunnel {
+    $ssh = Join-Path $env:WINDIR "System32\OpenSSH\ssh.exe"
+    if (-not (Test-Path $ssh)) {
+        Write-Host "ssh.exe not found - cannot use serveo.net" -ForegroundColor Yellow
+        return $null
+    }
+    $out = Join-Path $workDir "serveo.out.log"
+    $err = Join-Path $workDir "serveo.err.log"
+    Remove-Item $out, $err -ErrorAction SilentlyContinue
+    $p = Start-Process -FilePath $ssh -ArgumentList @(
+        "-o", "StrictHostKeyChecking=no",
+        "-o", "UserKnownHostsFile=NUL",
+        "-o", "ServerAliveInterval=20",
+        "-o", "ServerAliveCountMax=3",
+        "-o", "ExitOnForwardFailure=yes",
+        "-R", "80:127.0.0.1:$WebPort",
+        "serveo.net"
+    ) -RedirectStandardOutput $out -RedirectStandardError $err -PassThru -WindowStyle Hidden
+    $deadline = (Get-Date).AddSeconds(25)
+    while ((Get-Date) -lt $deadline) {
+        if ($p.HasExited) {
+            $tail = (Get-Content $err -ErrorAction SilentlyContinue | Select-Object -Last 2) -join " | "
+            Write-Host "serveo ssh exited: $tail" -ForegroundColor Yellow
+            return $null
+        }
+        $u = Find-Url $out 'https://[a-z0-9.-]+\.serveousercontent\.com'
+        if ($u) {
+            Write-Host "  serveo tunnel $u - waiting for health..."
+            if (Wait-TunnelVerified $u 10 25) {
+                return @{ Url = $u; Proc = $p; Name = "serveo"; Log = $out; Suffix = "?serveo-skip-browser-warning=true" }
+            }
+            Write-Host "  serveo tunnel did not answer - closing"
+            try { if (-not $p.HasExited) { $p.Kill() } } catch { }
+            return $null
+        }
+        Start-Sleep -Milliseconds 500
+    }
+    Write-Host "serveo produced no URL in 25 s" -ForegroundColor Yellow
+    try { if (-not $p.HasExited) { $p.Kill() } } catch { }
     return $null
 }
 
@@ -256,7 +301,11 @@ function Start-LhrTunnel {
 }
 
 $tunnel = $null
-if ($Provider -eq "auto" -or $Provider -eq "cloudflared") {
+if ($Provider -eq "auto" -or $Provider -eq "serveo") {
+    Write-Host "== Opening a public tunnel (serveo.net)..."
+    $tunnel = Start-ServeoTunnel
+}
+if (-not $tunnel -and ($Provider -eq "auto" -or $Provider -eq "cloudflared")) {
     Write-Host "== Opening a public tunnel (cloudflared quick tunnel)..."
     $tunnel = Start-CloudflaredTunnel
 }
@@ -266,13 +315,16 @@ if (-not $tunnel -and ($Provider -eq "auto" -or $Provider -eq "lhr")) {
 }
 if (-not $tunnel) {
     Write-Host ""
-    Write-Host "No tunnel could be opened. cloudflared quick tunnels are rate-limited (HTTP 429) on some networks; wait a minute and rerun, or use -Provider lhr." -ForegroundColor Red
+    Write-Host "No tunnel could be opened. Retry in a minute, or try -Provider serveo / cloudflared / lhr." -ForegroundColor Red
     exit 1
 }
 
 $url = $tunnel.Url.TrimEnd("/")
+$suffix = ""
+if ($tunnel.ContainsKey("Suffix") -and $tunnel.Suffix) { $suffix = $tunnel.Suffix }
+$openUrl = $url + "/" + $suffix
 Write-Host ""
-Write-Host "LIVE PROTOTYPE: $url" -ForegroundColor Green
+Write-Host "LIVE PROTOTYPE: $openUrl" -ForegroundColor Green
 Write-Host "(provider: $($tunnel.Name); public health: $url/api/health)"
 
 # ---------------------------------------------------------------------------
@@ -280,12 +332,12 @@ Write-Host "(provider: $($tunnel.Name); public health: $url/api/health)"
 # ---------------------------------------------------------------------------
 $stamp = (Get-Date).ToString("yyyy-MM-dd HH:mm")
 $readme = Join-Path $scriptDir "README.md"
-$md = "# Live prototype`n`n**Open the running prototype:** <$url/`n`n| page | link |`n| --- | --- |`n| Dashboard | <$url/dashboard> |`n| 3D Process Simulator | <$url/simulator> |`n| 3D Plant (material replicas) | <$url/plant> |`n| Sensor health audit | <$url/sensor-health> |`n| Settings (accent colour) | <$url/settings> |`n| Landing page | <$url/landing> |`n| API docs (Swagger) | <$url/docs> |`n`nPublic via a $($tunnel.Name) tunnel from the operator's machine, last verified $stamp. The`nURL changes when the tunnel restarts - run ``share-public.ps1`` to issue a fresh one. The`napp and its SQLite database run locally (API :$ApiPort, web preview :$WebPort); the preview`nserver proxies ``/api/*`` so a single tunnel serves both.`n"
+$md = "# Live prototype`n`n**Open the running prototype:** <$openUrl>`n`n| page | link |`n| --- | --- |`n| Dashboard | <$url/dashboard$suffix> |`n| 3D Process Simulator | <$url/simulator$suffix> |`n| 3D Plant (material replicas) | <$url/plant$suffix> |`n| Sensor health audit | <$url/sensor-health$suffix> |`n| Settings (accent colour) | <$url/settings$suffix> |`n| Landing page | <$url/landing$suffix> |`n| API docs (Swagger) | <$url/docs$suffix> |`n`nPublic via a $($tunnel.Name) tunnel from the operator's machine, last verified $stamp. The`nURL changes when the tunnel restarts - run ``share-public.ps1`` to issue a fresh one. The`napp and its SQLite database run locally (API :$ApiPort, web preview :$WebPort); the preview`nserver proxies ``/api/*`` so a single tunnel serves both.`n"
 Set-Content -Path (Join-Path $scriptDir "LIVE_DEMO.md") -Value $md -Encoding UTF8
 
 if (Test-Path $readme) {
     $text = Get-Content $readme -Raw
-    $block = "<!-- LIVE-URL:START -->`n**Live prototype (public tunnel, verified $stamp):** <$url/>`n`nQuick links: [Dashboard]($url/dashboard) · [3D Simulator]($url/simulator) · [3D Plant]($url/plant) · [Sensor health]($url/sensor-health) · [Settings]($url/settings) · [API docs]($url/docs)`n`n*The tunnel is served from the operator's machine and changes URL when restarted - run ``share-public.ps1`` for a fresh link, or clone and run ``START.bat`` locally.*`n<!-- LIVE-URL:END -->"
+    $block = "<!-- LIVE-URL:START -->`n**Live prototype (public tunnel, verified $stamp):** <$openUrl>`n`nQuick links: [Dashboard]($url/dashboard$suffix) · [3D Simulator]($url/simulator$suffix) · [3D Plant]($url/plant$suffix) · [Sensor health]($url/sensor-health$suffix) · [Settings]($url/settings$suffix) · [API docs]($url/docs$suffix)`n`n*The tunnel is served from the operator's machine and changes URL when restarted - run ``share-public.ps1`` for a fresh link, or clone and run ``START.bat`` locally.*`n<!-- LIVE-URL:END -->"
     if ($text -match "(?s)<!-- LIVE-URL:START -->.*?<!-- LIVE-URL:END -->") {
         $text = [regex]::Replace($text, "(?s)<!-- LIVE-URL:START -->.*?<!-- LIVE-URL:END -->", { param($m) $block }, 1)
     } else {
