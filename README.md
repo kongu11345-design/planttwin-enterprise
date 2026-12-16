@@ -356,6 +356,9 @@ idempotent and single-instance (named mutex), logs to
 `%LOCALAPPDATA%\planttwin-live\keep-live.log` and keeps its state in `state.json` there.
 The GitHub token is read from `%LOCALAPPDATA%\planttwin-live\config.json`
 (`{ "githubToken": "ghp_...", "branch": "main" }`) and is never stored in the repository.
+While it runs it also asks Windows to stay out of idle sleep (`SetThreadExecutionState`,
+`ES_SYSTEM_REQUIRED`); the display may still turn off, and a manual Sleep or closed lid
+still suspends the machine.
 
 To survive reboot/logoff on Windows, register it as a logon task (the workstation used for
 the live demo has this task installed as **PlantTwin Keep Live**):

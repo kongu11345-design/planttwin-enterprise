@@ -278,8 +278,17 @@ if (Test-Path $StateFile) {
 }
 Log "watchdog started (pid=$PID, root=$Root)"
 
+# Ask Windows to stay out of idle sleep while the watchdog runs (ES_CONTINUOUS | ES_SYSTEM_REQUIRED).
+# Display may still turn off. Does not override a manual Sleep or a closed laptop lid.
+try {
+    if (-not ("PtkKeepAwake" -as [type])) {
+        Add-Type -Namespace "" -Name "PtkKeepAwake" -MemberDefinition '[DllImport("kernel32.dll")] public static extern uint SetThreadExecutionState(uint esFlags);'
+    }
+} catch { Log "keep-awake helper failed to load: $($_.Exception.Message)" }
+
 while ($true) {
     try {
+        try { if ("PtkKeepAwake" -as [type]) { [void][PtkKeepAwake]::SetThreadExecutionState(0x80000001) } } catch { }
         if (-not (Test-Health "http://127.0.0.1:$ApiPort/api/health")) { Start-Api | Out-Null }
         if (-not (Test-Web)) { Start-Web | Out-Null }
 
