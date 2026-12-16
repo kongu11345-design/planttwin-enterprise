@@ -1,4 +1,4 @@
-# PlantTwin Enterprise — P&ID Intelligence 3.0
+﻿# PlantTwin Enterprise — P&ID Intelligence 3.0
 
 **Experience the Plant. Understand the Process. Control the Simulation.**
 
@@ -22,9 +22,11 @@ black/light industrial theme system.
 ## Live prototype
 
 <!-- LIVE-URL:START -->
-**▶ Open the running prototype:** <https://bf137123c17bf9c6-103-170-161-9.serveousercontent.com/?serveo-skip-browser-warning=true>
+**â–¶ Open the running prototype:** <https://65e5093cad7bf2ca-103-170-161-8.serveousercontent.com/?serveo-skip-browser-warning=true>
 
-Quick links: [Dashboard](https://bf137123c17bf9c6-103-170-161-9.serveousercontent.com/dashboard?serveo-skip-browser-warning=true) · [3D Simulator](https://bf137123c17bf9c6-103-170-161-9.serveousercontent.com/simulator?serveo-skip-browser-warning=true) · [3D Plant](https://bf137123c17bf9c6-103-170-161-9.serveousercontent.com/plant?serveo-skip-browser-warning=true) · [Sensor health](https://bf137123c17bf9c6-103-170-161-9.serveousercontent.com/sensor-health?serveo-skip-browser-warning=true) · [Settings](https://bf137123c17bf9c6-103-170-161-9.serveousercontent.com/settings?serveo-skip-browser-warning=true) · [API docs](https://bf137123c17bf9c6-103-170-161-9.serveousercontent.com/docs?serveo-skip-browser-warning=true)
+Quick links: [Dashboard](https://65e5093cad7bf2ca-103-170-161-8.serveousercontent.com/dashboard?serveo-skip-browser-warning=true) Â· [3D Simulator](https://65e5093cad7bf2ca-103-170-161-8.serveousercontent.com/simulator?serveo-skip-browser-warning=true) Â· [3D Plant](https://65e5093cad7bf2ca-103-170-161-8.serveousercontent.com/plant?serveo-skip-browser-warning=true) Â· [Sensor health](https://65e5093cad7bf2ca-103-170-161-8.serveousercontent.com/sensor-health?serveo-skip-browser-warning=true) Â· [Settings](https://65e5093cad7bf2ca-103-170-161-8.serveousercontent.com/settings?serveo-skip-browser-warning=true) Â· [API docs](https://65e5093cad7bf2ca-103-170-161-8.serveousercontent.com/docs?serveo-skip-browser-warning=true)
+
+*Live tunnel from the operator's workstation, verified 2026-12-16 05:54; a watchdog (keep-live.ps1) restarts the API, web preview and tunnel if any of them stop, and rewrites this block when the tunnel URL changes. A free Serveo tunnel hostname rotates on restart; if the link is stale, open the repo README.*
 <!-- LIVE-URL:END -->
 
 That URL is the **full application** — React frontend + FastAPI backend + seeded SQLite
