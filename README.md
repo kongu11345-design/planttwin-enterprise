@@ -350,7 +350,9 @@ powershell -ExecutionPolicy Bypass -File .\keep-live.ps1
 
 `keep-live.ps1` is a resident watchdog: every 15 s it checks the API (`:8000`), the web
 preview (`:4173`) and the serveo tunnel from the public side (`<tunnel>/api/health`), and
-restarts whichever one stopped. When the tunnel returns with a new hostname it rewrites the
+restarts whichever one stopped. The tunnel is only rotated after 3 consecutive failed public
+checks (or a dead ssh process), so a slow page load through the free tunnel never triggers a
+restart. When the tunnel returns with a new hostname it rewrites the
 **Live prototype** block above and `LIVE_DEMO.md`, commits, and pushes (`main`). It is
 idempotent and single-instance (named mutex), logs to
 `%LOCALAPPDATA%\planttwin-live\keep-live.log` and keeps its state in `state.json` there.

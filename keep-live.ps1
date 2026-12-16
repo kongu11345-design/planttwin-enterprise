@@ -286,32 +286,52 @@ try {
     }
 } catch { Log "keep-awake helper failed to load: $($_.Exception.Message)" }
 
+$tunnelFails = 0
+
 while ($true) {
     try {
         try { if ("PtkKeepAwake" -as [type]) { [void][PtkKeepAwake]::SetThreadExecutionState(0x80000001) } } catch { }
         if (-not (Test-Health "http://127.0.0.1:$ApiPort/api/health")) { Start-Api | Out-Null }
         if (-not (Test-Web)) { Start-Web | Out-Null }
 
+        # Tunnel health. The free tunnel drops to ~15 KB/s while a browser downloads the
+        # bundle, so one slow answer is NOT a dead tunnel: require 3 consecutive failed
+        # public health checks (or a dead ssh process) before rotating the URL.
+        $tunnelAlive = $false
+        if ($state.tunnelUrl -and $state.tunnelPid -and (Get-Process -Id ([int]$state.tunnelPid) -ErrorAction SilentlyContinue)) { $tunnelAlive = $true }
         $tunnelOk = $false
-        if ($state.tunnelUrl -and $state.tunnelPid -and (Get-Process -Id ([int]$state.tunnelPid) -ErrorAction SilentlyContinue)) {
-            $body = & curl.exe -s -m 15 -H "Accept: */*" "$($state.tunnelUrl)/api/health" 2>$null
+        if ($tunnelAlive) {
+            $body = & curl.exe -s -m 30 -H "Accept: */*" "$($state.tunnelUrl)/api/health" 2>$null
             if ($body -match '"status"\s*:\s*"ok"') { $tunnelOk = $true }
         }
-        if (-not $tunnelOk) {
-            if ($state.tunnelPid) { Log "tunnel $($state.tunnelUrl) unhealthy - restarting" }
-            Stop-TrackedTunnel $state
-            $t = Start-ServeoTunnel
-            if ($t) {
-                $state.tunnelUrl = $t.Url
-                $state.tunnelPid = $t.Pid
-                Save-State $state
-                if ($state.publishedUrl -ne $t.Url) {
-                    Publish-Url $t.Url
-                    $state.publishedUrl = $t.Url
-                }
-                Save-State $state
+        if ($tunnelOk) {
+            if ($tunnelFails -gt 0) { Log "tunnel healthy again" }
+            $tunnelFails = 0
+        } else {
+            if (-not $tunnelAlive) {
+                Log "tunnel process $($state.tunnelPid) is gone - restarting"
+                $tunnelFails = 3
             } else {
-                Start-Sleep -Seconds 10
+                $tunnelFails++
+                Log "tunnel public health check failed ($tunnelFails/3)"
+            }
+            if ($tunnelFails -ge 3) {
+                Log "tunnel $($state.tunnelUrl) unhealthy - restarting"
+                Stop-TrackedTunnel $state
+                $t = Start-ServeoTunnel
+                if ($t) {
+                    $state.tunnelUrl = $t.Url
+                    $state.tunnelPid = $t.Pid
+                    Save-State $state
+                    if ($state.publishedUrl -ne $t.Url) {
+                        Publish-Url $t.Url
+                        $state.publishedUrl = $t.Url
+                    }
+                    Save-State $state
+                } else {
+                    Start-Sleep -Seconds 10
+                }
+                $tunnelFails = 0
             }
         }
     } catch {
