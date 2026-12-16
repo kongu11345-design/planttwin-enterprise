@@ -1,0 +1,312 @@
+# keep-live.ps1 - resident watchdog for the PlantTwin public prototype.
+#
+# Run this in the background (or via the "PlantTwin Keep Live" Scheduled Task).
+# Every 15 s it checks, and restarts whatever is dead:
+#
+#   1. FastAPI  on 127.0.0.1:8000   (uvicorn app.main:app)
+#   2. Preview  on 127.0.0.1:4173   (vite preview; serves the SPA and proxies /api/* to 8000)
+#   3. Tunnel    serveo.net over ssh -> https://<id>.serveousercontent.com -> 127.0.0.1:4173
+#                (verified from the public side: GET <tunnel>/api/health must return status ok)
+#
+# When the tunnel comes up with a new URL, the Live prototype block in README.md and
+# LIVE_DEMO.md is rewritten, committed and pushed to GitHub, so the published links follow
+# the live URL. The GitHub token is read from (never committed to the repo):
+#
+#   %LOCALAPPDATA%\planttwin-live\config.json   ->  { "githubToken": "ghp_...", "branch": "main" }
+#
+# State and logs live in %LOCALAPPDATA%\planttwin-live\  (state.json, keep-live.log).
+# One instance only (named mutex).
+
+$ErrorActionPreference = "Continue"
+$Root     = Split-Path -Parent $MyInvocation.MyCommand.Path
+$LiveDir  = Join-Path $env:LOCALAPPDATA "planttwin-live"
+$LogFile  = Join-Path $LiveDir "keep-live.log"
+$StateFile= Join-Path $LiveDir "state.json"
+$ConfigFile = Join-Path $LiveDir "config.json"
+$ApiPort  = 8000
+$WebPort  = 4173
+$Python   = "C:\Python315\python.exe"
+$Node     = "C:\Program Files\nodejs\node.exe"
+$Ssh      = Join-Path $env:WINDIR "System32\OpenSSH\ssh.exe"
+$SshKey   = Join-Path $env:USERPROFILE ".ssh\planttwin_serveo"
+$MarkerStart = "<!-- LIVE-URL:START -->"
+$MarkerEnd   = "<!-- LIVE-URL:END -->"
+
+New-Item -ItemType Directory -Force -Path $LiveDir | Out-Null
+
+function Log([string]$msg) {
+    $line = "{0}  {1}" -f (Get-Date -Format "yyyy-MM-dd HH:mm:ss"), $msg
+    Add-Content -Path $LogFile -Value $line -Encoding UTF8
+    # keep the log under ~4000 lines
+    $n = (Get-Content $LogFile -ErrorAction SilentlyContinue | Measure-Object -Line).Lines
+    if ($n -gt 4000) { Get-Content $LogFile | Select-Object -Last 2000 | Set-Content $LogFile -Encoding UTF8 }
+}
+
+$mutex = New-Object System.Threading.Mutex($false, "Local\PlantTwinKeepLive")
+if (-not $mutex.WaitOne(0)) { Log "another watchdog instance holds the mutex - exiting"; exit 0 }
+
+function Test-Health([string]$url, [int]$timeoutSec = 6) {
+    try {
+        $r = Invoke-WebRequest -Uri $url -UseBasicParsing -TimeoutSec $timeoutSec
+        return ($r.StatusCode -eq 200 -and $r.Content -match '"status"\s*:\s*"ok"')
+    } catch { return $false }
+}
+
+function Test-Web([int]$timeoutSec = 6) {
+    # the preview server itself: GET / must return the SPA shell. Tested independently of
+    # the API so a slow API start does not also restart the (healthy) preview.
+    try {
+        $r = Invoke-WebRequest -Uri "http://127.0.0.1:$WebPort/" -UseBasicParsing -TimeoutSec $timeoutSec
+        return ($r.StatusCode -eq 200)
+    } catch { return $false }
+}
+
+function Get-ListenerPid([int]$port) {
+    try {
+        $c = Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction Stop | Select-Object -First 1
+        if ($c) { return [int]$c.OwningProcess }
+    } catch { }
+    return $null
+}
+
+function Stop-PortOwner([int]$port) {
+    $procId = Get-ListenerPid $port
+    if ($procId -and $procId -ne $PID) {
+        try { Stop-Process -Id $procId -Force -ErrorAction SilentlyContinue; Log "killed stale listener on ${port} pid=$procId" } catch { }
+        Start-Sleep -Milliseconds 500
+    }
+}
+
+function Start-Api {
+    Stop-PortOwner $ApiPort
+    $stamp = Get-Date -Format "yyyyMMdd-HHmmss"
+    $out = Join-Path $LiveDir "api-$stamp.out.log"
+    $err = Join-Path $LiveDir "api-$stamp.err.log"
+    $env:DATABASE_URL = "sqlite:///./data/planttwin.db"
+    Log "starting API on $ApiPort"
+    $p = Start-Process -FilePath $Python -ArgumentList @("-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", "$ApiPort") `
+        -WorkingDirectory (Join-Path $Root "apps\api") -RedirectStandardOutput $out -RedirectStandardError $err -PassThru -WindowStyle Hidden
+    for ($i = 0; $i -lt 45; $i++) {
+        Start-Sleep -Milliseconds 1500
+        if ($p.HasExited) { Log "API exited early (code $($p.ExitCode)) - see $err"; break }
+        if (Test-Health "http://127.0.0.1:$ApiPort/api/health") { Log "API up pid=$($p.Id)"; return $true }
+    }
+    Log "API did not become healthy"
+    return $false
+}
+
+function Start-Web {
+    Stop-PortOwner $WebPort
+    $stamp = Get-Date -Format "yyyyMMdd-HHmmss"
+    $out = Join-Path $LiveDir "web-$stamp.out.log"
+    $err = Join-Path $LiveDir "web-$stamp.err.log"
+    Log "starting web preview on $WebPort"
+    $p = Start-Process -FilePath $Node -ArgumentList @("node_modules\vite\bin\vite.js", "preview", "--port", "$WebPort", "--host", "127.0.0.1") `
+        -WorkingDirectory (Join-Path $Root "apps\web") -RedirectStandardOutput $out -RedirectStandardError $err -PassThru -WindowStyle Hidden
+    for ($i = 0; $i -lt 20; $i++) {
+        Start-Sleep -Milliseconds 1500
+        if ($p.HasExited) { Log "web preview exited early (code $($p.ExitCode)) - see $err"; break }
+        if (Test-Web) { Log "web preview up pid=$($p.Id)"; return $true }
+    }
+    Log "web preview did not become healthy"
+    return $false
+}
+
+function Stop-TrackedTunnel {
+    param($state)
+    if ($state -and $state.tunnelPid) {
+        $tp = [int]$state.tunnelPid
+        if (Get-Process -Id $tp -ErrorAction SilentlyContinue) {
+            try { Stop-Process -Id $tp -Force -ErrorAction SilentlyContinue; Log "killed tunnel pid=$tp" } catch { }
+        }
+        $state.tunnelPid = $null
+    }
+}
+
+function Start-ServeoTunnel {
+    if (-not (Test-Path $Ssh)) { Log "ssh.exe not found at $Ssh"; return $null }
+    $out = Join-Path $LiveDir "serveo.out.log"
+    $err = Join-Path $LiveDir "serveo.err.log"
+    Set-Content -Path $out -Value "" -Encoding ASCII
+    Set-Content -Path $err -Value "" -Encoding ASCII
+    $a = @("-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=NUL",
+           "-o", "ServerAliveInterval=15", "-o", "ServerAliveCountMax=2",
+           "-o", "ConnectTimeout=10", "-o", "ExitOnForwardFailure=yes")
+    if (Test-Path $SshKey) { $a += @("-i", $SshKey) }
+    $a += @("-R", "80:127.0.0.1:$WebPort", "serveo.net")
+    Log "opening serveo tunnel -> 127.0.0.1:$WebPort"
+    $p = Start-Process -FilePath $Ssh -ArgumentList $a -RedirectStandardOutput $out -RedirectStandardError $err -PassThru -WindowStyle Hidden
+    $url = $null
+    for ($i = 0; $i -lt 40; $i++) {
+        Start-Sleep -Milliseconds 500
+        if ($p.HasExited) {
+            $tail = (Get-Content $err -ErrorAction SilentlyContinue | Select-Object -Last 1)
+            Log "serveo ssh exited: $tail"
+            return $null
+        }
+        $raw = Get-Content $out -Raw -ErrorAction SilentlyContinue
+        if ($raw -and ($raw -match "https://[a-z0-9.-]+\.serveousercontent\.com")) { $url = $Matches[0]; break }
+    }
+    if (-not $url) {
+        Log "serveo produced no URL in 20 s"
+        try { if (-not $p.HasExited) { $p.Kill() } } catch { }
+        return $null
+    }
+    # verify from the public side: API health must answer through the tunnel
+    for ($i = 0; $i -lt 12; $i++) {
+        $body = & curl.exe -s -m 20 -H "Accept: */*" "$url/api/health" 2>$null
+        if ($body -match '"status"\s*:\s*"ok"') {
+            Log "tunnel verified $url pid=$($p.Id)"
+            return @{ Url = $url; Pid = $p.Id }
+        }
+        Start-Sleep -Seconds 2
+    }
+    Log "serveo tunnel $url did not pass /api/health - closing"
+    try { if (-not $p.HasExited) { $p.Kill() } } catch { }
+    return $null
+}
+
+function Save-State($state) {
+    try { $state | ConvertTo-Json | Set-Content -Path $StateFile -Encoding UTF8 } catch { }
+}
+
+function Update-LiveFiles([string]$url) {
+    $suffix = "?serveo-skip-browser-warning=true"
+    $stamp = Get-Date -Format "yyyy-MM-dd HH:mm"
+    $readme = Join-Path $Root "README.md"
+    if (Test-Path $readme) {
+        $text = Get-Content $readme -Raw -Encoding UTF8
+        $block = @"
+$MarkerStart
+**Open the running prototype:** <$url/$suffix>
+
+Quick links: [Dashboard]($url/dashboard$suffix) | [3D Simulator]($url/simulator$suffix) | [3D Plant]($url/plant$suffix) | [Sensor health]($url/sensor-health$suffix) | [Settings]($url/settings$suffix) | [API docs]($url/docs$suffix)
+
+*Live tunnel from the operator's workstation, verified $stamp; a watchdog (`keep-live.ps1`) restarts the API, web preview and tunnel if any of them stop, and rewrites this block when the tunnel URL changes. A free Serveo tunnel hostname rotates on restart; if the link is stale, open the repo README.*
+$MarkerEnd
+"@
+        $block = $block -replace "`r`n", "`n"
+        if ($text -match [regex]::Escape($MarkerStart) -and $text -match [regex]::Escape($MarkerEnd)) {
+            $pattern = "(?s)" + [regex]::Escape($MarkerStart) + ".*?" + [regex]::Escape($MarkerEnd)
+            $text = [regex]::Replace($text, $pattern, [System.Text.RegularExpressions.MatchEvaluator] { param($m) $block })
+        } else {
+            $text = $text + "`n`n" + $block + "`n"
+        }
+        Set-Content -Path $readme -Value $text -Encoding UTF8 -NoNewline
+    }
+    $md = @"
+# Live prototype
+
+**Open the running prototype:** <$url/$suffix>
+
+| page | link |
+| --- | --- |
+| Dashboard | <$url/dashboard$suffix> |
+| 3D Process Simulator | <$url/simulator$suffix> |
+| 3D Plant (material replicas) | <$url/plant$suffix> |
+| Sensor health audit | <$url/sensor-health$suffix> |
+| Settings (accent colour) | <$url/settings$suffix> |
+| Landing page | <$url/landing$suffix> |
+| API docs (Swagger) | <$url/docs$suffix> |
+
+Public via a serveo.net tunnel from the operator's machine, last verified $stamp. A resident
+watchdog (``keep-live.ps1``) restarts the API, the web preview and the tunnel if any of them
+stop, and rewrites this file + the README block when the tunnel URL changes. The URL rotates
+when the tunnel restarts - check the README for the current one.
+
+Notes:
+
+- The Serveo free tunnel shows a browser warning page unless the bypass cookie is set. Every
+  link above carries ``?serveo-skip-browser-warning=true``, which sets the cookie and redirects
+  to the clean page. If you land on **Serveo Browser Warning**, click **Continue to Site**.
+- The tunnel routes to the Vite preview server on port 4173, which proxies ``/api/*`` to the
+  FastAPI process on port 8000 (``preview.proxy`` in ``apps/web/vite.config.ts``), so the UI
+  and the API share one origin.
+- This is a tunnel from the operator's machine, not a hosting deployment. Run
+  ``share-public.ps1`` to issue a fresh URL, or deploy the ``Dockerfile`` for permanent hosting.
+- Everything in the app is simulated data seeded on first start; do not enter real secrets on
+  the public demo instance.
+"@
+    $md = $md -replace "`r`n", "`n"
+    Set-Content -Path (Join-Path $Root "LIVE_DEMO.md") -Value $md -Encoding UTF8
+}
+
+function Publish-Url([string]$url) {
+    try {
+        Update-LiveFiles $url
+    } catch { Log "update files failed: $($_.Exception.Message)"; return }
+    $cfg = $null
+    if (Test-Path $ConfigFile) { try { $cfg = Get-Content $ConfigFile -Raw | ConvertFrom-Json } catch { } }
+    $token = $null
+    if ($cfg -and $cfg.githubToken) { $token = [string]$cfg.githubToken }
+    if (-not $token -and $env:GITHUB_TOKEN) { $token = $env:GITHUB_TOKEN }
+    $branch = "main"
+    if ($cfg -and $cfg.branch) { $branch = [string]$cfg.branch }
+
+    # commit on the workspace branch
+    Push-Location (Split-Path -Parent $Root)
+    try {
+        & git add "planttwin/README.md" "planttwin/LIVE_DEMO.md" 2>$null | Out-Null
+        $status = (& git status --porcelain -- "planttwin/README.md" "planttwin/LIVE_DEMO.md" 2>$null | Out-String).Trim()
+        if ($status) {
+            $msg = "chore(planttwin): live tunnel url -> $url"
+            & git commit -m $msg -- "planttwin/README.md" "planttwin/LIVE_DEMO.md" 2>&1 | Out-Null
+            Log "committed README/LIVE_DEMO for $url"
+        }
+        if ($token) {
+            & git branch -D planttwin-release 2>$null | Out-Null
+            $split = (& git subtree split --prefix=planttwin -b planttwin-release 2>&1 | Select-Object -Last 1)
+            if ($LASTEXITCODE -ne 0) { Log "subtree split failed: $split"; return }
+            $pair = [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes("x-access-token:$token"))
+            $prev = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+            $pushOut = (& git -c credential.helper= -c "http.extraHeader=Authorization: basic $pair" push origin "planttwin-release:$branch" 2>&1 | Out-String)
+            $code = $LASTEXITCODE
+            $ErrorActionPreference = $prev
+            if ($code -eq 0) { Log "pushed $branch ($($split.ToString().Substring(0, [Math]::Min(7, $split.ToString().Length))))" }
+            else { Log "push failed: $(($pushOut -split "`n" | Select-Object -Last 2) -join ' | ')" }
+        } else {
+            Log "no github token configured - files updated locally only"
+        }
+    } finally { Pop-Location }
+}
+
+# ---- main loop -------------------------------------------------------------------------
+
+$state = @{ tunnelPid = $null; tunnelUrl = $null; publishedUrl = $null }
+if (Test-Path $StateFile) {
+    try { $s = Get-Content $StateFile -Raw | ConvertFrom-Json; $state.tunnelPid = $s.tunnelPid; $state.tunnelUrl = $s.tunnelUrl; $state.publishedUrl = $s.publishedUrl } catch { }
+}
+Log "watchdog started (pid=$PID, root=$Root)"
+
+while ($true) {
+    try {
+        if (-not (Test-Health "http://127.0.0.1:$ApiPort/api/health")) { Start-Api | Out-Null }
+        if (-not (Test-Web)) { Start-Web | Out-Null }
+
+        $tunnelOk = $false
+        if ($state.tunnelUrl -and $state.tunnelPid -and (Get-Process -Id ([int]$state.tunnelPid) -ErrorAction SilentlyContinue)) {
+            $body = & curl.exe -s -m 15 -H "Accept: */*" "$($state.tunnelUrl)/api/health" 2>$null
+            if ($body -match '"status"\s*:\s*"ok"') { $tunnelOk = $true }
+        }
+        if (-not $tunnelOk) {
+            if ($state.tunnelPid) { Log "tunnel $($state.tunnelUrl) unhealthy - restarting" }
+            Stop-TrackedTunnel $state
+            $t = Start-ServeoTunnel
+            if ($t) {
+                $state.tunnelUrl = $t.Url
+                $state.tunnelPid = $t.Pid
+                Save-State $state
+                if ($state.publishedUrl -ne $t.Url) {
+                    Publish-Url $t.Url
+                    $state.publishedUrl = $t.Url
+                }
+                Save-State $state
+            } else {
+                Start-Sleep -Seconds 10
+            }
+        }
+    } catch {
+        Log "loop error: $($_.Exception.Message)"
+    }
+    Start-Sleep -Seconds 15
+}

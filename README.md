@@ -22,11 +22,11 @@ black/light industrial theme system.
 ## Live prototype
 
 <!-- LIVE-URL:START -->
-**â–¶ Open the running prototype:** <https://dc9a1753a57534a6-103-170-161-8.serveousercontent.com/?serveo-skip-browser-warning=true>
+**Open the running prototype:** <https://dc9a1753a57534a6-103-170-161-8.serveousercontent.com/?serveo-skip-browser-warning=true>
 
-Quick links: [Dashboard](https://dc9a1753a57534a6-103-170-161-8.serveousercontent.com/dashboard?serveo-skip-browser-warning=true) Â· [3D Simulator](https://dc9a1753a57534a6-103-170-161-8.serveousercontent.com/simulator?serveo-skip-browser-warning=true) Â· [3D Plant](https://dc9a1753a57534a6-103-170-161-8.serveousercontent.com/plant?serveo-skip-browser-warning=true) Â· [Sensor health](https://dc9a1753a57534a6-103-170-161-8.serveousercontent.com/sensor-health?serveo-skip-browser-warning=true) Â· [Settings](https://dc9a1753a57534a6-103-170-161-8.serveousercontent.com/settings?serveo-skip-browser-warning=true) Â· [API docs](https://dc9a1753a57534a6-103-170-161-8.serveousercontent.com/docs?serveo-skip-browser-warning=true)
+Quick links: [Dashboard](https://dc9a1753a57534a6-103-170-161-8.serveousercontent.com/dashboard?serveo-skip-browser-warning=true) | [3D Simulator](https://dc9a1753a57534a6-103-170-161-8.serveousercontent.com/simulator?serveo-skip-browser-warning=true) | [3D Plant](https://dc9a1753a57534a6-103-170-161-8.serveousercontent.com/plant?serveo-skip-browser-warning=true) | [Sensor health](https://dc9a1753a57534a6-103-170-161-8.serveousercontent.com/sensor-health?serveo-skip-browser-warning=true) | [Settings](https://dc9a1753a57534a6-103-170-161-8.serveousercontent.com/settings?serveo-skip-browser-warning=true) | [API docs](https://dc9a1753a57534a6-103-170-161-8.serveousercontent.com/docs?serveo-skip-browser-warning=true)
 
-*Live tunnel from the operator's workstation, verified 2026-12-16 05:56; a watchdog (keep-live.ps1) restarts the API, web preview and tunnel if any of them stop, and rewrites this block when the tunnel URL changes. A free Serveo tunnel hostname rotates on restart; if the link is stale, open the repo README.*
+*Live tunnel from the operator's workstation, verified 2026-12-16 05:59; a watchdog (keep-live.ps1) restarts the API, web preview and tunnel if any of them stop, and rewrites this block when the tunnel URL changes. A free Serveo tunnel hostname rotates on restart; if the link is stale, open the repo README.*
 <!-- LIVE-URL:END -->
 
 That URL is the **full application** — React frontend + FastAPI backend + seeded SQLite
@@ -334,12 +334,45 @@ powershell -ExecutionPolicy Bypass -File .\share-public.ps1
 ```
 
 `share-public.ps1` starts the API and the web preview if they are not running, opens a public
-tunnel to port 4173 (cloudflared quick tunnel with retries, localhost.run fallback), waits
-until `<tunnel>/api/health` returns `{"status":"ok"}`, rewrites the **Live prototype** block
-above and `LIVE_DEMO.md`, commits, and — when `GITHUB_TOKEN` is set (or `-Token` is passed) —
-pushes the PlantTwin-only history to GitHub as `main`. Use `-NoPush` to only print the URL,
-`-Provider cloudflared|lhr` to pick the tunnel. Keep the window open while the link is shared;
-closing it ends the public URL. Free tunnels rotate their hostname on restart.
+tunnel to port 4173 (serveo.net first, then cloudflared quick tunnel with retries, then
+localhost.run), waits until `<tunnel>/api/health` returns `{"status":"ok"}`, rewrites the
+**Live prototype** block above and `LIVE_DEMO.md`, commits, and - when `GITHUB_TOKEN` is set
+(or `-Token` is passed) - pushes the PlantTwin-only history to GitHub as `main`. Use
+`-NoPush` to only print the URL, `-Provider serveo|cloudflared|lhr` to pick the tunnel.
+Keep the window open while the link is shared; closing it ends the public URL. Free tunnels
+rotate their hostname on restart.
+
+### Keep the public link alive (watchdog)
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\keep-live.ps1
+```
+
+`keep-live.ps1` is a resident watchdog: every 15 s it checks the API (`:8000`), the web
+preview (`:4173`) and the serveo tunnel from the public side (`<tunnel>/api/health`), and
+restarts whichever one stopped. When the tunnel returns with a new hostname it rewrites the
+**Live prototype** block above and `LIVE_DEMO.md`, commits, and pushes (`main`). It is
+idempotent and single-instance (named mutex), logs to
+`%LOCALAPPDATA%\planttwin-live\keep-live.log` and keeps its state in `state.json` there.
+The GitHub token is read from `%LOCALAPPDATA%\planttwin-live\config.json`
+(`{ "githubToken": "ghp_...", "branch": "main" }`) and is never stored in the repository.
+
+To survive reboot/logoff on Windows, register it as a logon task (the workstation used for
+the live demo has this task installed as **PlantTwin Keep Live**):
+
+```powershell
+$action  = New-ScheduledTaskAction -Execute "powershell.exe" -Argument '-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "' + (Join-Path $PWD 'keep-live.ps1') + '"'
+$trigger = New-ScheduledTaskTrigger -AtLogOn
+$settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -MultipleInstances IgnoreNew -RestartCount 999 -RestartInterval (New-TimeSpan -Minutes 1) -ExecutionTimeLimit ([TimeSpan]::Zero) -Hidden
+Register-ScheduledTask -TaskName "PlantTwin Keep Live" -Action $action -Trigger $trigger -Settings $settings -Principal (New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType Interactive -RunLevel Limited) -Force
+Start-ScheduledTask -TaskName "PlantTwin Keep Live"
+```
+
+A free tunnel rotates its hostname when it reconnects; the watchdog follows it and republishes
+the README so the GitHub link always points at the current tunnel. For a URL that never
+changes, deploy the `Dockerfile` to a host, or reserve a serveo subdomain (register the SSH
+key from `~/.ssh/planttwin_serveo.pub` at console.serveo.net, then forward
+`-R planttwin:80:127.0.0.1:4173`).
 
 ---
 
