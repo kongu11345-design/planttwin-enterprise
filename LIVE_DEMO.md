@@ -1,18 +1,18 @@
 ﻿# Live prototype
 
-**Open the running prototype:** <https://a336198f8e5da5c9-103-98-209-254.serveousercontent.com/?serveo-skip-browser-warning=true>
+**Open the running prototype:** <https://f6e1f737a2d8ea58-103-98-209-254.serveousercontent.com/?serveo-skip-browser-warning=true>
 
 | page | link |
 | --- | --- |
-| Dashboard | <https://a336198f8e5da5c9-103-98-209-254.serveousercontent.com/dashboard?serveo-skip-browser-warning=true> |
-| 3D Process Simulator | <https://a336198f8e5da5c9-103-98-209-254.serveousercontent.com/simulator?serveo-skip-browser-warning=true> |
-| 3D Plant (material replicas) | <https://a336198f8e5da5c9-103-98-209-254.serveousercontent.com/plant?serveo-skip-browser-warning=true> |
-| Sensor health audit | <https://a336198f8e5da5c9-103-98-209-254.serveousercontent.com/sensor-health?serveo-skip-browser-warning=true> |
-| Settings (accent colour) | <https://a336198f8e5da5c9-103-98-209-254.serveousercontent.com/settings?serveo-skip-browser-warning=true> |
-| Landing page | <https://a336198f8e5da5c9-103-98-209-254.serveousercontent.com/landing?serveo-skip-browser-warning=true> |
-| API docs (Swagger) | <https://a336198f8e5da5c9-103-98-209-254.serveousercontent.com/docs?serveo-skip-browser-warning=true> |
+| Dashboard | <https://f6e1f737a2d8ea58-103-98-209-254.serveousercontent.com/dashboard?serveo-skip-browser-warning=true> |
+| 3D Process Simulator | <https://f6e1f737a2d8ea58-103-98-209-254.serveousercontent.com/simulator?serveo-skip-browser-warning=true> |
+| 3D Plant (material replicas) | <https://f6e1f737a2d8ea58-103-98-209-254.serveousercontent.com/plant?serveo-skip-browser-warning=true> |
+| Sensor health audit | <https://f6e1f737a2d8ea58-103-98-209-254.serveousercontent.com/sensor-health?serveo-skip-browser-warning=true> |
+| Settings (accent colour) | <https://f6e1f737a2d8ea58-103-98-209-254.serveousercontent.com/settings?serveo-skip-browser-warning=true> |
+| Landing page | <https://f6e1f737a2d8ea58-103-98-209-254.serveousercontent.com/landing?serveo-skip-browser-warning=true> |
+| API docs (Swagger) | <https://f6e1f737a2d8ea58-103-98-209-254.serveousercontent.com/docs?serveo-skip-browser-warning=true> |
 
-Public via a serveo.net tunnel from the operator's machine, last verified 2026-12-18 17:17. A resident
+Public via a serveo.net tunnel from the operator's machine, last verified 2026-12-18 17:28. A resident
 watchdog (`keep-live.ps1`) restarts the API, the web preview and the tunnel if any of them
 stop, and rewrites this file + the README block when the tunnel URL changes. The URL rotates
 when the tunnel restarts - check the README for the current one.
