@@ -22,11 +22,11 @@ black/light industrial theme system.
 ## Live prototype
 
 <!-- LIVE-URL:START -->
-**Open the running prototype:** <https://d8debb92465004bb-103-170-161-4.serveousercontent.com/?serveo-skip-browser-warning=true>
+**Open the running prototype:** <https://e4a544cbf6f63b64-103-170-161-4.serveousercontent.com/?serveo-skip-browser-warning=true>
 
-Quick links: [Dashboard](https://d8debb92465004bb-103-170-161-4.serveousercontent.com/dashboard?serveo-skip-browser-warning=true) | [3D Simulator](https://d8debb92465004bb-103-170-161-4.serveousercontent.com/simulator?serveo-skip-browser-warning=true) | [3D Plant](https://d8debb92465004bb-103-170-161-4.serveousercontent.com/plant?serveo-skip-browser-warning=true) | [Sensor health](https://d8debb92465004bb-103-170-161-4.serveousercontent.com/sensor-health?serveo-skip-browser-warning=true) | [Settings](https://d8debb92465004bb-103-170-161-4.serveousercontent.com/settings?serveo-skip-browser-warning=true) | [API docs](https://d8debb92465004bb-103-170-161-4.serveousercontent.com/docs?serveo-skip-browser-warning=true)
+Quick links: [Dashboard](https://e4a544cbf6f63b64-103-170-161-4.serveousercontent.com/dashboard?serveo-skip-browser-warning=true) | [3D Simulator](https://e4a544cbf6f63b64-103-170-161-4.serveousercontent.com/simulator?serveo-skip-browser-warning=true) | [3D Plant](https://e4a544cbf6f63b64-103-170-161-4.serveousercontent.com/plant?serveo-skip-browser-warning=true) | [Sensor health](https://e4a544cbf6f63b64-103-170-161-4.serveousercontent.com/sensor-health?serveo-skip-browser-warning=true) | [Settings](https://e4a544cbf6f63b64-103-170-161-4.serveousercontent.com/settings?serveo-skip-browser-warning=true) | [API docs](https://e4a544cbf6f63b64-103-170-161-4.serveousercontent.com/docs?serveo-skip-browser-warning=true)
 
-*Live tunnel from the operator's workstation, verified 2026-12-18 19:24; a watchdog (keep-live.ps1) restarts the API, web preview and tunnel if any of them stop, and rewrites this block when the tunnel URL changes. A free Serveo tunnel hostname rotates on restart; if the link is stale, open the repo README.*
+*Live tunnel from the operator's workstation, verified 2026-12-18 19:34; a watchdog (keep-live.ps1) restarts the API, web preview and tunnel if any of them stop, and rewrites this block when the tunnel URL changes. A free Serveo tunnel hostname rotates on restart; if the link is stale, open the repo README.*
 <!-- LIVE-URL:END -->
 
 That URL is the **full application** — React frontend + FastAPI backend + seeded SQLite
