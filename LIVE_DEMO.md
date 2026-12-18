@@ -1,27 +1,24 @@
 ﻿# Live prototype
 
-**Open the running prototype:** <https://a3880949af560287-103-170-161-4.serveousercontent.com/?serveo-skip-browser-warning=true>
+**Open the running prototype:** <https://leaf-motels-powered-diy.trycloudflare.com/>
 
 | page | link |
 | --- | --- |
-| Dashboard | <https://a3880949af560287-103-170-161-4.serveousercontent.com/dashboard?serveo-skip-browser-warning=true> |
-| 3D Process Simulator | <https://a3880949af560287-103-170-161-4.serveousercontent.com/simulator?serveo-skip-browser-warning=true> |
-| 3D Plant (material replicas) | <https://a3880949af560287-103-170-161-4.serveousercontent.com/plant?serveo-skip-browser-warning=true> |
-| Sensor health audit | <https://a3880949af560287-103-170-161-4.serveousercontent.com/sensor-health?serveo-skip-browser-warning=true> |
-| Settings (accent colour) | <https://a3880949af560287-103-170-161-4.serveousercontent.com/settings?serveo-skip-browser-warning=true> |
-| Landing page | <https://a3880949af560287-103-170-161-4.serveousercontent.com/landing?serveo-skip-browser-warning=true> |
-| API docs (Swagger) | <https://a3880949af560287-103-170-161-4.serveousercontent.com/docs?serveo-skip-browser-warning=true> |
+| Dashboard | <https://leaf-motels-powered-diy.trycloudflare.com/dashboard> |
+| 3D Process Simulator | <https://leaf-motels-powered-diy.trycloudflare.com/simulator> |
+| 3D Plant (material replicas) | <https://leaf-motels-powered-diy.trycloudflare.com/plant> |
+| Sensor health audit | <https://leaf-motels-powered-diy.trycloudflare.com/sensor-health> |
+| Settings (accent colour) | <https://leaf-motels-powered-diy.trycloudflare.com/settings> |
+| Landing page | <https://leaf-motels-powered-diy.trycloudflare.com/landing> |
+| API docs (Swagger) | <https://leaf-motels-powered-diy.trycloudflare.com/docs> |
 
-Public via a serveo.net tunnel from the operator's machine, last verified 2026-12-18 19:56. A resident
+Public via a Cloudflare quick tunnel from the operator's machine, last verified 2026-12-18 20:22. A resident
 watchdog (`keep-live.ps1`) restarts the API, the web preview and the tunnel if any of them
 stop, and rewrites this file + the README block when the tunnel URL changes. The URL rotates
 when the tunnel restarts - check the README for the current one.
 
 Notes:
 
-- The Serveo free tunnel shows a browser warning page unless the bypass cookie is set. Every
-  link above carries `?serveo-skip-browser-warning=true`, which sets the cookie and redirects
-  to the clean page. If you land on **Serveo Browser Warning**, click **Continue to Site**.
 - The tunnel routes to the Vite preview server on port 4173, which proxies `/api/*` to the
   FastAPI process on port 8000 (`preview.proxy` in `apps/web/vite.config.ts`), so the UI
   and the API share one origin.
