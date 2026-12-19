@@ -11,6 +11,26 @@ data: the 1 Hz live telemetry archive (`live_scans`), simulation run snapshots
 Nothing breaks if MongoDB is left blank. The app starts, `/api/health` reports
 `"mongodb": "not_configured"`, and all pages work against the SQL database.
 
+## Current wiring on this workstation (2026-12-19)
+
+- **Active API sidecar:** MongoDB Atlas `Cluster0` at
+  `cluster0.4sloakl.mongodb.net`, database `rikash`, user
+  `kongu11345_db_user` (`atlasAdmin`). The password lives only in the
+  git-ignored `apps/api/.env` (`MONGODB_URI=...`, `MONGODB_DB=rikash`).
+  Compass's saved `kongu11345_db_user` connection points to the same host and
+  database, with its password in Compass's encrypted store.
+- **Local fallback:** MongoDB Community 8.0.40 runs as a user-mode `mongod` on
+  `127.0.0.1:27017` (supervised by `keep-live.ps1`, data in
+  `%LOCALAPPDATA%\planttwin-live\mongodb-data`). Compass's `infra` connection
+  uses it; section 4b below covers it.
+- **`MONGODB_TELEMETRY_ENABLED=false`:** one `/twin/live` scan is ~16 KB, so
+  mirroring it at 1 Hz writes ~1.4 GB/day — far beyond an M0 512 MB cluster.
+  `simulation_runs` upserts work with the flag off.
+- **Verified:** `python tools/mongo_check.py --write-test` exits 0 against Atlas
+  `/rikash`; `POST /api/projects/1/sim/{run_id}/record` writes a
+  `rikash.simulation_runs` document; indexes `simulation_runs.project_run`,
+  `live_scans.project_ts` and `live_scans.stored_at_ttl` exist.
+
 ---
 
 ## 1. Create the Atlas account and cluster (kongu11345@gmail.com)
