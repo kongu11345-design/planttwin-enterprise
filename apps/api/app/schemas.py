@@ -195,3 +195,4 @@ class HealthOut(BaseModel):
     database: str
     llm_enabled: bool
     version: str
+    mongodb: str = "not_configured"

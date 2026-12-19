@@ -9,6 +9,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { twin as twinApi, type TSensorHealth, type TSensorHealthItem } from "../api/client";
 import { useApp } from "../store/AppContext";
+import { qualityLabel, useLive } from "../store/LiveContext";
 import { Badge, Card, ErrorBox, SectionTitle, Spinner } from "../components/ui";
 
 type Filter = "all" | "replace" | "recalibrate" | "plan_replacement" | "ok";
@@ -44,6 +45,7 @@ function Tile({ label, value, tone, hint }: { label: string; value: number; tone
 
 export default function SensorHealth() {
   const { projectId } = useApp();
+  const { live, byTag, receivedAt, stale } = useLive();
   const [data, setData] = useState<TSensorHealth | null>(null);
   const [error, setError] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
@@ -111,6 +113,29 @@ export default function SensorHealth() {
 
       <div className="panel border-signal-warn/40 bg-signal-warn/5 px-4 py-2.5 text-xs text-signal-warn">
         SIMULATED CONDITION DATA — {data.note}
+      </div>
+
+      {/* 1 Hz live readings from the same simulated plant the 3D scene steps */}
+      <div className="panel px-4 py-2.5 flex flex-wrap items-center gap-x-5 gap-y-1 text-2xs">
+        <span className="inline-flex items-center gap-1.5">
+          <span className={live && !stale ? "live-dot" : "w-2 h-2 rounded-full bg-slate-600"} />
+          <span className="font-semibold text-slate-200">{live && !stale ? "LIVE TELEMETRY" : "TELEMETRY STALE"}</span>
+        </span>
+        {live ? (
+          <>
+            <span className="text-slate-400">scan <span className="font-mono text-slate-100">#{live.scan}</span></span>
+            <span className="text-slate-400">refreshes <span className="font-mono text-slate-100">{live.scan_interval_ms} ms</span></span>
+            <span className="text-slate-400">source <span className="font-mono text-slate-100">{live.source}</span></span>
+            <span className="text-slate-400">scenario <span className="font-mono text-slate-100">{live.scenario_name}</span></span>
+            <span className="text-slate-400">plant t=<span className="font-mono text-slate-100">{live.sim_time_s.toFixed(0)}s</span></span>
+            <span className="text-slate-400">active alarms <span className="font-mono text-slate-100">{live.active_alarms}</span></span>
+            <span className="ml-auto font-mono text-slate-500">
+              {receivedAt ? `${Math.max(0, Math.round((Date.now() - receivedAt) / 1000))}s ago` : "—"}
+            </span>
+          </>
+        ) : (
+          <span className="text-slate-500">{stale ? "live feed unavailable" : "waiting for first scan…"}</span>
+        )}
       </div>
 
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
@@ -190,14 +215,22 @@ export default function SensorHealth() {
             <div className="overflow-x-auto">
               <table className="eng-table">
                 <thead>
-                  <tr><th>tag</th><th>instrument</th><th>kind</th><th>loop / zone</th><th>as-found</th><th>tol</th><th>ratio</th><th>age (sim)</th><th>status</th></tr>
+                  <tr><th>tag</th><th>instrument</th><th>live reading</th><th className="text-right">mA</th><th>kind</th><th>loop / zone</th><th>as-found</th><th>tol</th><th>ratio</th><th>age (sim)</th><th>status</th></tr>
                 </thead>
                 <tbody>
-                  {shown.map((it) => (
+                  {shown.map((it) => {
+                    const l = byTag[it.tag];
+                    return (
                     <tr key={it.tag} onClick={() => setSelected(it.tag)}
                       className={`cursor-pointer ${current?.tag === it.tag ? "bg-accent-500/5" : ""}`}>
                       <td className="font-mono text-2xs text-accent-400">{it.tag}</td>
                       <td className="text-xs text-slate-200">{it.name}</td>
+                      <td className={`mono-num text-xs ${l?.alarm ? "text-signal-trip" : l?.quality === "under_range" || l?.quality === "over_range" ? "text-signal-warn" : "text-slate-100"}`}>
+                        {l ? l.value_text : "—"}
+                      </td>
+                      <td className="mono-num text-right text-2xs text-slate-400">
+                        {l ? (l.ma != null ? l.ma.toFixed(2) : "local") : "—"}
+                      </td>
                       <td className="text-2xs text-slate-500">{it.kind}</td>
                       <td className="text-2xs text-slate-400">{it.loop || "—"} · {it.zone.replace(/^Zone \d+ /, "")}</td>
                       <td className="mono-num text-xs">{it.as_found_error_pct.toFixed(2)} %</td>
@@ -206,8 +239,9 @@ export default function SensorHealth() {
                       <td className={`mono-num text-2xs ${it.past_service_life ? "text-signal-high" : "text-slate-400"}`}>{it.age_years} / {it.service_life_years} y</td>
                       <td><Badge tone={TONE[it.status] ?? "slate"}>{it.status_label}</Badge></td>
                     </tr>
-                  ))}
-                  {shown.length === 0 && <tr><td colSpan={9} className="text-slate-500">Nothing in this filter.</td></tr>}
+                    );
+                  })}
+                  {shown.length === 0 && <tr><td colSpan={11} className="text-slate-500">Nothing in this filter.</td></tr>}
                 </tbody>
               </table>
             </div>
@@ -222,6 +256,17 @@ export default function SensorHealth() {
               <div className="text-2xs text-slate-500 mt-0.5">{current.zone} · {current.location}</div>
 
               <div className="mt-3 space-y-1.5 text-xs">
+                {(() => {
+                  const l = byTag[current.tag];
+                  return (
+                    <>
+                      <Row k="Live reading" v={l ? `${l.value_text}${l.alarm ? ` · ALARM ${l.alarm_codes.join(",")}` : ""}` : "—"} />
+                      <Row k="Loop current" v={l ? (l.ma != null ? `${l.ma.toFixed(2)} mA` : "no current loop (local)") : "—"} />
+                      <Row k="Raw PLC count" v={l && l.raw != null ? `${l.raw} · ${l.pct.toFixed(1)} % of range` : "—"} />
+                      <Row k="Signal quality" v={l ? `${qualityLabel(l.quality)} · scan #${live?.scan ?? "—"}` : "—"} />
+                    </>
+                  );
+                })()}
                 <Row k="Kind" v={`${current.kind} · ${current.variable}`} />
                 <Row k="Range" v={`${current.range[0]}–${current.range[1]} ${current.unit}`} />
                 <Row k="Signal / channel" v={current.signal + (current.plc_channel ? ` · ${current.plc_channel}` : "")} />

@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy import select, func
 from sqlalchemy.orm import Session
 
+from .. import mongo
 from ..config import get_settings
 from ..db import get_db
 from ..models import AgentRun, Drawing, Equipment, Finding, Project, Tag
@@ -20,7 +21,8 @@ def health(db: Session = Depends(get_db)):
     except Exception:
         db_status = "error"
     return HealthOut(status="ok" if db_status == "ok" else "degraded",
-                     database=db_status, llm_enabled=settings.llm_enabled, version="3.0.0")
+                     database=db_status, llm_enabled=settings.llm_enabled, version="3.0.0",
+                     mongodb=mongo.status()["state"])
 
 
 @router.get("/ops/metrics")

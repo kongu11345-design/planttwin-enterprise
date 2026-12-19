@@ -8,8 +8,9 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { sim as simApi, twin as twinApi } from "../api/client";
-import type { TInvestigation, TScenario, TSimState } from "../api/client";
+import type { TInvestigation, TScenario, TSimState, TLive } from "../api/client";
 import { useApp } from "../store/AppContext";
+import { qualityLabel, useLive } from "../store/LiveContext";
 import { Badge, Card, ErrorBox, SectionTitle } from "../components/ui";
 import { Bar, Legend, LineChart } from "../components/charts";
 import { PlantScene, type LiveSnapshot, type ViewPreset } from "../viewer3d/PlantScene";
@@ -56,8 +57,29 @@ function toLive(s: TSimState | null): LiveSnapshot | undefined {
   };
 }
 
+/** Same snapshot shape, sourced from the ambient 1 Hz scan when no simulator
+ *  run exists yet — so the 3D scene still animates on first visit. */
+function scanToLive(scan: TLive | null): LiveSnapshot | undefined {
+  if (!scan) return undefined;
+  const num = (v: unknown): number =>
+    typeof v === "number" ? v : ((v as { value?: number } | undefined)?.value ?? 0);
+  const pump = scan.actuators["P-101A"] as { running?: boolean } | boolean | undefined;
+  return {
+    flow: num(scan.process.flow),
+    level: num(scan.process.level),
+    temperature: num(scan.process.temperature),
+    pressure: num(scan.process.pressure),
+    fcv: (scan.actuators["FCV-101"] as number) ?? 0,
+    tcv: (scan.actuators["TCV-101"] as number) ?? 0,
+    pumpRunning: typeof pump === "boolean" ? pump : !!pump?.running,
+    filterDp: num(scan.process.filter_dp),
+    alarmTags: scan.instruments.filter((r) => r.alarm).map((r) => r.tag),
+  };
+}
+
 export default function ProcessSimulator() {
   const { projectId, refresh } = useApp();
+  const { live: liveScan, receivedAt: liveReceivedAt, stale: liveStale } = useLive();
   const [scenarios, setScenarios] = useState<TScenario[]>([]);
   const [scenario, setScenario] = useState("normal");
   const [state, setState] = useState<TSimState | null>(null);
@@ -147,7 +169,7 @@ export default function ProcessSimulator() {
 
   useEffect(() => () => { if (timer.current) window.clearInterval(timer.current); }, []);
 
-  const live = useMemo(() => toLive(state), [state]);
+  const live = useMemo(() => toLive(state) ?? scanToLive(liveScan), [state, liveScan]);
 
   const history = state?.history ?? [];
   const series = useMemo(() => {
@@ -494,6 +516,48 @@ export default function ProcessSimulator() {
           </Card>
         </div>
       </div>
+
+      {/* ---- 1 Hz live scan: every instrument and transducer on the plant ------- */}
+      <Card
+        title={`Live instrument scan — all ${liveScan?.instruments.length ?? 0} sensors every ${liveScan?.scan_interval_ms ?? 1000} ms`}
+        right={
+          <span className="text-2xs text-slate-500">
+            {liveScan
+              ? `scan #${liveScan.scan} · source ${liveScan.source} · plant t=${liveScan.sim_time_s.toFixed(0)}s · ${liveScan.active_alarms} alarms · ${liveReceivedAt ? `${Math.max(0, Math.round((Date.now() - liveReceivedAt) / 1000))}s ago` : "—"}`
+              : liveStale ? "live scan unavailable" : "waiting for first scan…"}
+          </span>
+        }
+      >
+        {!liveScan && <div className="text-xs text-slate-500">The 1 Hz scan starts as soon as the API answers.</div>}
+        {liveScan && (
+          <>
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-x-5 gap-y-0.5 font-mono text-2xs max-h-80 overflow-auto scroll-thin">
+              {liveScan.instruments.map((r) => (
+                <div key={r.tag} className="flex items-center gap-2 border-b border-slate-800/50 py-[3px]">
+                  <span className="w-[58px] shrink-0 text-accent-400">{r.tag}</span>
+                  <span className="w-14 shrink-0 truncate text-slate-500" title={r.name}>{r.kind}</span>
+                  <span className={`flex-1 text-right tabular-nums ${r.alarm ? "text-signal-trip" : r.quality === "under_range" || r.quality === "over_range" ? "text-signal-warn" : "text-slate-100"}`}>
+                    {r.value_text}
+                  </span>
+                  <span className="w-[70px] shrink-0 text-right tabular-nums text-slate-400">
+                    {r.ma != null ? `${r.ma.toFixed(2)} mA` : r.quality === "local" ? "local" : "discrete"}
+                  </span>
+                  <span className="w-[58px] shrink-0 text-right tabular-nums text-slate-500">
+                    {r.raw != null ? `#${r.raw}` : "—"}
+                  </span>
+                  <span className={`w-[62px] shrink-0 text-right ${r.alarm ? "text-signal-trip" : "text-slate-600"}`}>
+                    {r.alarm ? r.alarm_codes[0] ?? "ALARM" : qualityLabel(r.quality)}
+                  </span>
+                </div>
+              ))}
+            </div>
+            <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-2xs text-slate-500">
+              <span>{liveScan.note}</span>
+              <span className="ml-auto font-mono">updated {new Date(liveScan.ts).toLocaleTimeString()}</span>
+            </div>
+          </>
+        )}
+      </Card>
 
       {/* ---- alarms + investigation ---------------------------------------- */}
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">

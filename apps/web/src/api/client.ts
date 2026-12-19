@@ -4,17 +4,53 @@ import type {
 } from "../types";
 
 const BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "";
+const RETRY_DELAYS_MS = [250, 700];
+const TRANSIENT_STATUS = new Set([502, 503, 504]);
+
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+function isRetryableError(err: unknown): boolean {
+  // fetch() rejects with TypeError on network failure (socket closed, reset,
+  // offline, aborted connection). Those are exactly the transient tunnel
+  // glitches worth retrying; an HTTP error thrown below carries a numeric
+  // status property and is checked separately.
+  return err instanceof TypeError;
+}
 
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${BASE}${path}`, {
-    headers: { "Content-Type": "application/json", ...(init?.body instanceof FormData ? {} : {}) },
-    ...init,
-  });
-  if (!res.ok) {
-    const text = await res.text().catch(() => "");
-    throw new Error(`${res.status} ${res.statusText}${text ? `: ${text.slice(0, 200)}` : ""}`);
+  const method = (init?.method ?? "GET").toUpperCase();
+  // GET/HEAD are idempotent: retry on network errors and on 502/503/504
+  // (tunnel edge could not reach the origin). Mutations retry only when the
+  // edge answered 502/503/504 — a socket reset after the request was sent is
+  // ambiguous, so a mutation is surfaced instead of silently replayed.
+  const retries = method === "GET" || method === "HEAD" ? RETRY_DELAYS_MS.length : 0;
+  let lastError: unknown;
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    try {
+      const res = await fetch(`${BASE}${path}`, {
+        headers: { "Content-Type": "application/json", ...(init?.body instanceof FormData ? {} : {}) },
+        ...init,
+      });
+      if (!res.ok) {
+        if (TRANSIENT_STATUS.has(res.status) && (method === "GET" || method === "HEAD")) {
+          lastError = new Error(`${res.status} ${res.statusText}`);
+          if (attempt < retries) {
+            await sleep(RETRY_DELAYS_MS[attempt]);
+            continue;
+          }
+        }
+        const text = await res.text().catch(() => "");
+        throw new Error(`${res.status} ${res.statusText}${text ? `: ${text.slice(0, 200)}` : ""}`);
+      }
+      return (await res.json()) as T;
+    } catch (err) {
+      lastError = err;
+      const transient = isRetryableError(err) || (err instanceof Error && /^\d{3} /.test(err.message));
+      if (!transient || attempt >= retries) throw err;
+      await sleep(RETRY_DELAYS_MS[attempt]);
+    }
   }
-  return (await res.json()) as T;
+  throw lastError instanceof Error ? lastError : new Error(String(lastError));
 }
 
 export const api = {
@@ -110,6 +146,7 @@ export const twin = {
     req<TCalibration & { id: number }>(`/api/projects/${projectId}/twin/calibration/${tag}?phase=${phase}`, { method: "POST" }),
   calibrationRecords: (projectId: number) => req<Array<Record<string, unknown>>>(`/api/projects/${projectId}/twin/calibration`),
   sensorHealth: (projectId: number) => req<TSensorHealth>(`/api/projects/${projectId}/twin/sensor-health`),
+  live: (projectId: number) => req<TLive>(`/api/projects/${projectId}/twin/live`),
   workOrders: (projectId: number) => req<TWorkOrder[]>(`/api/projects/${projectId}/twin/work-orders`),
   createWorkOrder: (projectId: number, body: { title: string; equipment_tag?: string; priority?: string; description?: string; source?: string }) =>
     req<{ id: number; code: string }>(`/api/projects/${projectId}/twin/work-orders`, { method: "POST", body: JSON.stringify(body) }),
@@ -228,6 +265,21 @@ export interface TSensorHealth {
   rules: Record<string, string>; service_life_years: Record<string, number>;
   summary: { replace: number; recalibrate: number; plan_replacement: number; ok: number; total: number; with_record_issues: number; record_issue_rows: number };
   items: TSensorHealthItem[];
+}
+export interface TLiveInstrument {
+  tag: string; name: string; kind: string; variable: string; unit: string; signal: string;
+  plc_channel: string; loop: string; zone: string; range: [number, number];
+  value: number; value_text: string; ma: number | null; raw: number | null;
+  pct: number; quality: "good" | "local" | "under_range" | "over_range" | string;
+  alarm: boolean; alarm_codes: string[]; simulated: boolean; updated_at: string;
+}
+export interface TLive {
+  ts: string; scan: number; scan_interval_ms: number; simulated: boolean;
+  source: "ambient" | "simulator" | "simulator-paused" | string;
+  running: boolean; scenario: string; scenario_name: string; sim_time_s: number;
+  instruments: TLiveInstrument[]; instrument_count: number; active_alarms: number;
+  process: Record<string, any>; actuators: Record<string, any>; loops: Record<string, TLoopState>;
+  note: string;
 }
 export interface TWorkOrder { id: number; code: string; title: string; equipment_tag: string; priority: string; status: string; description: string; source: string; created_at: string }
 export interface TTrainingLevel { level: number; name: string; focus: string; task: string; status: string; score: number }

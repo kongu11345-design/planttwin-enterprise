@@ -1,0 +1,4 @@
+# Optional MongoDB sidecar driver for PlantTwin Enterprise.
+# Install from apps/api:  python -m pip install -r requirements-mongo.txt
+# [srv] pulls dnspython, required for mongodb+srv:// Atlas connection strings.
+pymongo[srv]>=4.10

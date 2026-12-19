@@ -7,7 +7,6 @@ memory by opening runs and walking away.
 """
 from __future__ import annotations
 
-import threading
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -15,30 +14,25 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from .. import mongo
 from ..db import get_db
 from ..models import AuditLog, FaultInvestigation, RunHistory, SimRun, SimulationEvent
 from ..simulation.engine import run_scenario as legacy_run_scenario
+from ..twin import registry
 from ..twin.process import SCENARIOS, Plant, investigate
 
 router = APIRouter(prefix="/api/projects", tags=["simulation"])
 
-_LOCK = threading.Lock()
-_RUNS: dict[str, Plant] = {}
-_MAX_RUNS = 12
-
 
 def _remember(plant: Plant) -> None:
-    with _LOCK:
-        _RUNS[plant.run.run_id] = plant
-        if len(_RUNS) > _MAX_RUNS:
-            oldest = next(iter(_RUNS))
-            _RUNS.pop(oldest, None)
+    registry.remember(plant)
 
 
 def _get(run_id: str) -> Plant:
-    plant = _RUNS.get(run_id)
+    plant = registry.get(run_id)
     if plant is None:
         raise HTTPException(404, f"run {run_id} is not live in this process; start a new run")
+    registry.touch(run_id)
     return plant
 
 
@@ -116,7 +110,9 @@ def state(project_id: int, run_id: str):
 
 @router.post("/{project_id}/sim/{run_id}/step")
 def step(project_id: int, run_id: str, payload: StepRequest):
-    return _get(run_id).step(n=payload.steps, speed=payload.speed)
+    plant = _get(run_id)
+    registry.touch(run_id)
+    return registry.step_plant(plant, n=payload.steps, speed=payload.speed)
 
 
 @router.post("/{project_id}/sim/{run_id}/pause")
@@ -141,9 +137,8 @@ def reset(project_id: int, run_id: str, db: Session = Depends(get_db)):
     plant = _get(run_id)
     old = plant.run.run_id
     plant.reset()
-    with _LOCK:
-        _RUNS.pop(old, None)
-        _RUNS[plant.run.run_id] = plant
+    registry.forget(old)
+    _remember(plant)
     db.add(SimRun(run_id=plant.run.run_id, project_id=project_id, scenario=plant.run.scenario,
                   status="running", dt_seconds=plant.dt, actor="web.operator"))
     db.add(AuditLog(actor="web.operator", action="reset_simulation", target=old,
@@ -217,7 +212,7 @@ def runs(project_id: int, db: Session = Depends(get_db)):
                   "started_at": r.started_at.isoformat() if r.started_at else None,
                   "ended_at": r.ended_at.isoformat() if r.ended_at else None}
                  for r in rows],
-        "live": sorted(_RUNS.keys()),
+        "live": sorted(registry.live_ids()),
     }
 
 
@@ -235,6 +230,14 @@ def record(project_id: int, run_id: str, payload: RecordRequest | None = None,
     row = _record(db, plant, label=label, kind="recorded")
     if row is None:
         raise HTTPException(409, "this run has no history yet; step it before recording")
+    if mongo.configured():
+        mongo.record_simulation_run(project_id, {
+            "run_id": row.run_id, "scenario": row.scenario, "label": row.label,
+            "kind": row.kind, "points": row.points or [], "length": row.length,
+            "sample_s": row.sample_s, "duration_s": row.duration_s,
+            "alarm_count": row.alarm_count, "alarms": row.alarms or [],
+            "sim_time_s": round(plant.run.t, 1), "simulated": True,
+        })
     return {"id": row.id, "run_id": row.run_id, "scenario": row.scenario,
             "points": row.length, "duration_s": row.duration_s, "label": row.label,
             "alarms": row.alarm_count,

@@ -1,5 +1,6 @@
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { ACCENT_PRESETS, useApp } from "../store/AppContext";
+import { useLive } from "../store/LiveContext";
 import ErrorBoundary from "./ErrorBoundary";
 
 interface NavItem { to: string; label: string; icon: string }
@@ -55,7 +56,10 @@ const GROUPS: Array<{ title: string; items: NavItem[] }> = [
 
 export default function Layout() {
   const { dashboard, projectId, projects, setProjectId, operator, theme, setTheme, accent, setAccent } = useApp();
+  const { live, receivedAt, stale } = useLive();
   const loc = useLocation();
+  const liveAge = receivedAt ? Math.max(0, Math.round((Date.now() - receivedAt) / 1000)) : null;
+  const liveOk = !!live && !stale;
   return (
     <div className="flex h-full">
       <aside className="w-64 shrink-0 border-r border-slate-700/70 bg-navy-900 flex flex-col">
@@ -100,9 +104,16 @@ export default function Layout() {
 
         <div className="px-4 py-3 border-t border-slate-700/70 text-[11px] text-slate-400 space-y-1.5">
           <div className="flex items-center gap-1.5">
-            <span className="live-dot" />
-            <span>API live</span>
-            <span className="ml-auto font-mono text-2xs text-slate-500">{theme}</span>
+            <span className={liveOk ? "live-dot" : "w-2 h-2 rounded-full bg-slate-600"} />
+            <span>{liveOk ? "live 1 Hz" : stale ? "live stale" : "connecting"}</span>
+            <span className="ml-auto font-mono text-2xs text-slate-500">
+              {live ? `scan #${live.scan}` : "—"}
+            </span>
+          </div>
+          <div className="flex items-center gap-1.5 font-mono text-2xs text-slate-500">
+            <span>{live ? `${live.instrument_count} sensors` : "no scan"}</span>
+            <span>·</span>
+            <span>{liveAge != null ? `${liveAge}s ago` : "—"}</span>
           </div>
           <div className="flex items-center gap-1.5">
             <span className="w-2 h-2 rounded-full border border-slate-600" style={{ background: accent }} />
@@ -154,6 +165,11 @@ export default function Layout() {
                 ☀ light
               </button>
             </div>
+            <span className={`px-2 py-0.5 rounded border font-mono text-2xs ${
+              liveOk ? "border-signal-ok/40 text-signal-ok" : "border-signal-warn/40 text-signal-warn"}`}
+              title="Every instrument and transducer is re-read once per second from the simulated plant">
+              {live ? `${live.instrument_count} tags · scan #${live.scan} · ${liveAge ?? "—"}s` : "live scan —"}
+            </span>
             <span className="px-2 py-0.5 rounded border border-signal-warn/40 text-signal-warn">
               SYNTHETIC DEMO DATA
             </span>

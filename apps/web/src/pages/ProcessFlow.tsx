@@ -15,6 +15,7 @@ import {
   type TTopology, type TTrace, type TTopologyReport, type TTopoEdge, type TPipeStatus,
 } from "../api/client";
 import { useApp } from "../store/AppContext";
+import { useLive } from "../store/LiveContext";
 import { Badge, Card, ErrorBox, SectionTitle, Spinner } from "../components/ui";
 
 // ---------------------------------------------------------------------------
@@ -79,6 +80,7 @@ function offsetPair(edges: TTopoEdge[]) {
 
 export default function ProcessFlow() {
   const { projectId } = useApp();
+  const { live, byTag, receivedAt, stale } = useLive();
   const [scenario, setScenario] = useState("normal");
   const [runId, setRunId] = useState<string>("");
   const [liveRuns, setLiveRuns] = useState<string[]>([]);
@@ -159,6 +161,24 @@ export default function ProcessFlow() {
         subtitle="Walk the declared piping model from any tag. Branches are enumerated as separate routes so a parallel path never renders as a series chain."
       />
       {error && <ErrorBox message={error} />}
+
+      <div className="panel px-4 py-2 flex flex-wrap items-center gap-x-5 gap-y-1 text-2xs">
+        <span className="inline-flex items-center gap-1.5">
+          <span className={live && !stale ? "live-dot" : "w-2 h-2 rounded-full bg-slate-600"} />
+          <span className="font-semibold text-slate-200">{live && !stale ? "LIVE PROCESS VALUES · 1 Hz" : "LIVE VALUES STALE"}</span>
+        </span>
+        {live ? (
+          <>
+            <span className="text-slate-400">scan <span className="font-mono text-slate-100">#{live.scan}</span></span>
+            <span className="text-slate-400">flow <span className="font-mono text-slate-100">{byTag["FT-101"]?.value_text ?? "—"}</span></span>
+            <span className="text-slate-400">level <span className="font-mono text-slate-100">{byTag["LT-101"]?.value_text ?? "—"}</span></span>
+            <span className="text-slate-400">pressure <span className="font-mono text-slate-100">{byTag["PT-101"]?.value_text ?? "—"}</span></span>
+            <span className="text-slate-400">temp <span className="font-mono text-slate-100">{byTag["TT-101"]?.value_text ?? "—"}</span></span>
+            <span className="text-slate-400">filter dP <span className="font-mono text-slate-100">{byTag["DPT-101"]?.value_text ?? "—"}</span></span>
+            <span className="ml-auto font-mono text-slate-500">{receivedAt ? `${Math.max(0, Math.round((Date.now() - receivedAt) / 1000))}s ago` : "—"}</span>
+          </>
+        ) : <span className="text-slate-500">waiting for first scan…</span>}
+      </div>
 
       {/* controls */}
       <div className="panel px-4 py-3 flex flex-wrap items-end gap-3 text-xs">
@@ -352,10 +372,23 @@ export default function ProcessFlow() {
 
                   <div className="grid grid-cols-2 gap-3">
                     <div className="min-w-0">
-                      <div className="label mb-1">instruments on route</div>
-                      <div className="font-mono text-[10px] text-slate-300 leading-relaxed break-words">
-                        {trace.instruments.length ? trace.instruments.join(", ") : "—"}
-                      </div>
+                      <div className="label mb-1">instruments on route — live</div>
+                      {trace.instruments.length === 0 ? <span className="text-slate-500 text-[10px]">—</span> : (
+                        <div className="space-y-0.5">
+                          {trace.instruments.map((t) => {
+                            const l = byTag[t];
+                            return (
+                              <div key={t} className="flex items-baseline gap-1.5 text-[10px]">
+                                <span className="font-mono text-slate-300">{t}</span>
+                                <span className={`font-mono tabular-nums ${l?.alarm ? "text-signal-trip" : "text-slate-100"}`}>
+                                  {l ? l.value_text : "—"}
+                                </span>
+                                {l?.ma != null && <span className="font-mono text-slate-500">{l.ma.toFixed(2)} mA</span>}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
                     </div>
                     <div className="min-w-0">
                       <div className="label mb-1">valves on route</div>
@@ -397,7 +430,9 @@ export default function ProcessFlow() {
                     <span className="text-slate-500">valves</span>
                     <span className="font-mono text-slate-200">{hover.valves.join(", ") || "—"}</span>
                     <span className="text-slate-500">instruments</span>
-                    <span className="font-mono text-slate-200">{hover.instruments.join(", ") || "—"}</span>
+                    <span className="font-mono text-slate-200">
+                      {hover.instruments.length ? hover.instruments.map((t) => `${t}${byTag[t] ? ` ${byTag[t].value_text}` : ""}`).join(", ") : "—"}
+                    </span>
                   </div>
                   {hover.notes.length > 0 && (
                     <div className="text-slate-400 pt-1 border-t border-slate-800">{hover.notes.join("; ")}</div>

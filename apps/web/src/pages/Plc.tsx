@@ -6,14 +6,16 @@
  * arithmetic a real integrator has to get right.
  */
 import { useEffect, useState } from "react";
-import { twin as twinApi, type TPlc, type TSequences } from "../api/client";
+import { twin as twinApi, type TLiveInstrument, type TPlc, type TSequences } from "../api/client";
 import { useApp } from "../store/AppContext";
+import { useLive } from "../store/LiveContext";
 import { Badge, Card, ErrorBox, SectionTitle } from "../components/ui";
 
 const KIND_TONE: Record<string, string> = { AI: "low", AO: "medium", DI: "low", DO: "high" };
 
 export default function Plc() {
   const { projectId } = useApp();
+  const { live, byTag, receivedAt, stale } = useLive();
   const [data, setData] = useState<TPlc | null>(null);
   const [seq, setSeq] = useState<TSequences | null>(null);
   const [scenario, setScenario] = useState("normal");
@@ -31,7 +33,17 @@ export default function Plc() {
       .finally(() => setBusy(false));
   }, [projectId, scenario]);
 
-  const channels = (data?.channels ?? []).filter((c) => kind === "all" || c.kind === kind);
+  // The rack image from /twin/plc is a static warm-up snapshot; splice the 1 Hz
+  // live scan over each tagged channel so the IO table shows the present value.
+  type LiveChannel = TPlc["channels"][number] & { live?: TLiveInstrument };
+  const channels: LiveChannel[] = (data?.channels ?? [])
+    .filter((c) => kind === "all" || c.kind === kind)
+    .map((c) => {
+      const l = c.tag ? byTag[c.tag] : undefined;
+      if (!l) return c;
+      return { ...c, engineering: l.value, ma: l.ma ?? c.ma, raw: l.raw ?? c.raw, percent: l.pct, live: l };
+    });
+  const liveAge = receivedAt ? Math.max(0, Math.round((Date.now() - receivedAt) / 1000)) : null;
 
   return (
     <div className="p-5 space-y-4">
@@ -51,6 +63,25 @@ export default function Plc() {
       </div>
       {error && <ErrorBox message={error} />}
       {busy && !data && <div className="text-xs text-slate-500">Loading rack image…</div>}
+
+      <div className="panel px-4 py-2 flex flex-wrap items-center gap-x-5 gap-y-1 text-2xs">
+        <span className="inline-flex items-center gap-1.5">
+          <span className={live && !stale ? "live-dot" : "w-2 h-2 rounded-full bg-slate-600"} />
+          <span className="font-semibold text-slate-200">{live && !stale ? "LIVE IO SCAN" : "IO SCAN STALE"}</span>
+        </span>
+        {live ? (
+          <>
+            <span className="text-slate-400">scan <span className="font-mono text-slate-100">#{live.scan}</span></span>
+            <span className="text-slate-400">interval <span className="font-mono text-slate-100">{live.scan_interval_ms} ms</span></span>
+            <span className="text-slate-400">source <span className="font-mono text-slate-100">{live.source}</span></span>
+            <span className="text-slate-400">plant t=<span className="font-mono text-slate-100">{live.sim_time_s.toFixed(0)}s</span></span>
+            <span className="text-slate-400">channels live <span className="font-mono text-slate-100">{data?.channels.filter((c) => c.tag && byTag[c.tag]).length ?? 0}/{data?.channels.length ?? 0}</span></span>
+            <span className="ml-auto font-mono text-slate-500">{liveAge ?? "—"}s ago</span>
+          </>
+        ) : (
+          <span className="text-slate-500">waiting for first scan…</span>
+        )}
+      </div>
 
       {data && (
         <>
@@ -104,14 +135,14 @@ export default function Plc() {
                 </thead>
                 <tbody>
                   {channels.map((c) => (
-                    <tr key={c.address}>
+                    <tr key={c.address} className={c.live?.alarm ? "bg-signal-trip/5" : ""}>
                       <td className="font-mono text-2xs">{c.address}</td>
                       <td><Badge tone={KIND_TONE[c.kind] ?? "low"}>{c.kind}</Badge></td>
-                      <td className="font-mono text-2xs">{c.tag || "—"}</td>
+                      <td className={`font-mono text-2xs ${c.live?.alarm ? "text-signal-trip" : ""}`}>{c.tag || "—"}</td>
                       <td className="text-2xs text-slate-300">{c.description}</td>
-                      <td className="text-right font-mono">{c.engineering.toFixed(2)} <span className="text-slate-500">{c.unit}</span></td>
-                      <td className="text-right font-mono">{c.ma.toFixed(2)}</td>
-                      <td className="text-right font-mono">{Math.round(c.raw)}</td>
+                      <td className="text-right font-mono">{c.engineering.toFixed(2)} <span className="text-slate-500">{c.live?.unit ?? c.unit}</span></td>
+                      <td className="text-right font-mono">{c.live ? (c.live.ma != null ? c.ma.toFixed(2) : "—") : c.ma.toFixed(2)}</td>
+                      <td className="text-right font-mono">{c.live ? (c.live.raw != null ? Math.round(c.raw) : "—") : Math.round(c.raw)}</td>
                       <td className="text-right font-mono">{c.percent.toFixed(1)}</td>
                     </tr>
                   ))}
@@ -120,6 +151,10 @@ export default function Plc() {
               <div className="mt-2 text-2xs text-slate-500">
                 Scaling: raw = 27648 × (mA − 4) / 16. A loop current below 3.8 mA is reported as an
                 under-range fault rather than scaled, because a broken wire is not 0 %.
+                {channels.some((c) => c.live) && (
+                  <> Every tagged row above is overwritten once per second from <span className="font-mono">/twin/live</span>
+                    {" "}— local gauges report quality <span className="font-mono">local</span> with no loop current.</>
+                )}
               </div>
             </Card>
           )}
@@ -149,7 +184,8 @@ export default function Plc() {
               </Card>
               <Card title="Scan engine">
                 <div className="space-y-1.5 text-2xs">
-                  <div className="flex justify-between"><span className="text-slate-400">scans</span><span className="font-mono text-slate-100">{data.scan.scan_count}</span></div>
+                  <div className="flex justify-between"><span className="text-slate-400">live scans</span><span className="font-mono text-slate-100">{live?.scan ?? "—"}</span></div>
+                  <div className="flex justify-between"><span className="text-slate-400">image build scans</span><span className="font-mono text-slate-100">{data.scan.scan_count}</span></div>
                   <div className="flex justify-between"><span className="text-slate-400">scan time</span><span className="font-mono text-slate-100">1000 ms (simulated)</span></div>
                   <div className="mt-2">
                     <div className="label mb-1">Timers</div>

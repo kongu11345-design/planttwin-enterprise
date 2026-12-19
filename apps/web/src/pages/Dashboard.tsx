@@ -2,11 +2,13 @@ import { Link } from "react-router-dom";
 import { useMemo } from "react";
 import { useAsync } from "../hooks/useAsync";
 import { useApp } from "../store/AppContext";
+import { useLive } from "../store/LiveContext";
 import { api } from "../api/client";
 import { Badge, Card, ErrorBox, Metric, SectionTitle, Spinner } from "../components/ui";
 
 export default function Dashboard() {
   const { projectId, dashboard, loading, error } = useApp();
+  const { live, byTag, receivedAt, stale } = useLive();
   const findings = useAsync(() => api.findings(projectId!), [projectId], !!projectId);
   const runs = useAsync(() => api.agentRuns(projectId!), [projectId], !!projectId);
   const equipment = useAsync(() => api.equipment(projectId!), [projectId], !!projectId);
@@ -47,6 +49,41 @@ export default function Dashboard() {
         <Metric label="Findings" value={m.audit_findings} hint={`${m.unresolved_findings} open`} />
         <Metric label="Agent runs" value={m.agent_runs} hint={`${m.successful_agent_runs} successful`} />
       </div>
+
+      <Card title="Live plant telemetry"
+        right={
+          <span className="flex items-center gap-2 text-2xs text-slate-500">
+            <span className={live && !stale ? "live-dot" : "w-2 h-2 rounded-full bg-slate-600"} />
+            {live
+              ? <span>1 Hz scan <span className="font-mono text-slate-300">#{live.scan}</span> · {live.instrument_count} sensors · {live.source} · {receivedAt ? `${Math.max(0, Math.round((Date.now() - receivedAt) / 1000))}s ago` : "—"}</span>
+              : <span>{stale ? "live feed stale" : "connecting to live scan…"}</span>}
+          </span>
+        }>
+        <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-8 gap-2">
+          {([
+            ["Flow", "FT-101"], ["Level", "LT-101"], ["Temp", "TT-101"], ["Pressure", "PT-101"],
+            ["Filter dP", "DPT-101"], ["Dose", "FT-201"], ["pH", "AIT-101"], ["Tank 102", "LT-102"],
+          ] as const).map(([label, tag]) => {
+            const l = byTag[tag];
+            return (
+              <div key={tag} className="panel-flat px-2.5 py-2">
+                <div className="text-2xs text-slate-500">{label} <span className="font-mono text-slate-600">{tag}</span></div>
+                <div className={`font-mono text-sm tabular-nums ${l?.alarm ? "text-signal-trip" : "text-slate-100"}`}>
+                  {l ? l.value_text : "—"}
+                </div>
+                <div className="font-mono text-2xs text-slate-500">
+                  {l ? (l.ma != null ? `${l.ma.toFixed(2)} mA · #${l.raw}` : "local") : ""}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+        <div className="mt-2 flex flex-wrap items-center gap-3 text-2xs text-slate-500">
+          <span>{live?.note ?? "All values are simulated from the same plant state that drives the 3D scene."}</span>
+          <Link to="/sensor-health" className="ml-auto text-cyanx-400">All 34 sensors →</Link>
+          <Link to="/simulator" className="text-cyanx-400">Open 3D simulator →</Link>
+        </div>
+      </Card>
 
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">
         <Card title="Engineering workflow" className="xl:col-span-2"

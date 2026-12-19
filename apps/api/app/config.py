@@ -18,6 +18,13 @@ class Settings(BaseSettings):
     database_url: str = "sqlite:///./data/planttwin.db"
     cors_origins: str = "http://localhost:5173,http://localhost:3000"
 
+    # Optional MongoDB sidecar (telemetry archive / document storage). The
+    # primary store above stays SQLAlchemy; leave MONGODB_URI blank to disable.
+    mongodb_uri: str = ""
+    mongodb_db: str = "planttwin"
+    mongodb_telemetry_enabled: bool = False
+    mongodb_ttl_seconds: int = 604800
+
     max_upload_mb: int = 25
     upload_dir: str = "./data/uploads"
     report_dir: str = "./data/reports"

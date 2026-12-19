@@ -6,6 +6,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { twin as twinApi, type TLoopDef, type TLoopMetrics, type TLoopRequest, type TLoopResult, type TTuning } from "../api/client";
 import { useApp } from "../store/AppContext";
+import { useLive } from "../store/LiveContext";
 import { Badge, Card, ErrorBox, SectionTitle } from "../components/ui";
 import { LineChart, Legend } from "../components/charts";
 
@@ -44,6 +45,7 @@ function metricsTable(m: TLoopMetrics, unit: string) {
 
 export default function Loops() {
   const { projectId } = useApp();
+  const { live, receivedAt, stale } = useLive();
   const [loops, setLoops] = useState<TLoopDef[]>([]);
   const [loop, setLoop] = useState("FIC-101");
   const [tuning, setTuning] = useState<TTuning>({ kp: 1.6, ki: 0.18, kd: 0 });
@@ -112,21 +114,46 @@ export default function Loops() {
         subtitle="Four loops on one process model. Every step response below is integrated, not illustrated." />
       {error && <ErrorBox message={error} />}
 
+      <div className="panel px-4 py-2 flex flex-wrap items-center gap-x-5 gap-y-1 text-2xs">
+        <span className="inline-flex items-center gap-1.5">
+          <span className={live && !stale ? "live-dot" : "w-2 h-2 rounded-full bg-slate-600"} />
+          <span className="font-semibold text-slate-200">{live && !stale ? "LIVE LOOP STATE · 1 Hz" : "LIVE STATE STALE"}</span>
+        </span>
+        {live ? (
+          <>
+            <span className="text-slate-400">scan <span className="font-mono text-slate-100">#{live.scan}</span></span>
+            <span className="text-slate-400">source <span className="font-mono text-slate-100">{live.source}</span></span>
+            <span className="text-slate-400">scenario <span className="font-mono text-slate-100">{live.scenario_name}</span></span>
+            <span className="text-slate-400">plant t=<span className="font-mono text-slate-100">{live.sim_time_s.toFixed(0)}s</span></span>
+            <span className="text-slate-400">loops <span className="font-mono text-slate-100">{Object.keys(live.loops).length}/4</span></span>
+            <span className="ml-auto font-mono text-slate-500">{receivedAt ? `${Math.max(0, Math.round((Date.now() - receivedAt) / 1000))}s ago` : "—"}</span>
+          </>
+        ) : <span className="text-slate-500">waiting for first scan…</span>}
+      </div>
+
       <div className="grid grid-cols-1 xl:grid-cols-[320px_minmax(0,1fr)] gap-4">
         <div className="space-y-3">
           <Card title="Loop">
             <div className="space-y-1.5">
-              {loops.map((l) => (
+              {loops.map((l) => {
+                const cur = live?.loops?.[l.tag];
+                return (
                 <button key={l.tag} onClick={() => { setLoop(l.tag); setTuning({ kp: l.tag === "LIC-101" ? 3.0 : l.tag === "FIC-101" ? 1.6 : 1.2, ki: l.tag === "LIC-101" ? 0.12 : 0.18, kd: 0 }); }}
                   className={`w-full text-left px-2.5 py-2 rounded border transition-colors ${loop === l.tag
                     ? "border-accent-500/60 bg-accent-500/10" : "border-slate-700/60 hover:border-slate-600"}`}>
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-semibold text-slate-100">{l.tag}</span>
-                    <span className="text-2xs font-mono text-slate-400">{l.sp} {l.unit}</span>
+                    <span className="text-2xs font-mono text-slate-400">SP {cur ? cur.sp.toFixed(2) : l.sp} {l.unit}</span>
                   </div>
                   <div className="text-2xs text-slate-500">{l.variable} → {l.final}</div>
+                  <div className="mt-1 flex items-center gap-2 text-2xs font-mono">
+                    <span className="text-slate-400">PV <span className="text-slate-100">{cur ? cur.pv.toFixed(2) : "—"}</span></span>
+                    <span className="text-slate-400">CO <span className={cur?.saturated ? "text-signal-trip" : "text-slate-100"}>{cur ? `${cur.out.toFixed(1)}%` : "—"}</span></span>
+                    <span className={`ml-auto ${cur?.auto ? "text-accent-400" : "text-signal-warn"}`}>{cur ? (cur.auto ? "AUTO" : "MAN") : "—"}</span>
+                  </div>
                 </button>
-              ))}
+                );
+              })}
             </div>
           </Card>
 

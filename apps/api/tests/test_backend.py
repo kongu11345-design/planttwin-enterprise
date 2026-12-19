@@ -66,6 +66,123 @@ def test_simulation_scenarios():
     assert abs(drift["final"]["pt101_reading_bar"] - drift["final"]["pressure_raw_bar"]) > 0.01
 
 
+def test_live_scan_all_instruments():
+    from app.twin import live
+    from app.twin.instruments import INSTRUMENTS, SIGNAL_DI, SIGNAL_DO, SIGNAL_LOCAL
+
+    project_id = 424242
+    a = live.read_live(project_id)
+    b = live.read_live(project_id)
+    rows = b["instruments"]
+    assert b["instrument_count"] == len(INSTRUMENTS) == 34
+    assert {r["tag"] for r in rows} == set(INSTRUMENTS)
+    assert b["scan"] == a["scan"] + 1
+    prev = {r["tag"]: r for r in a["instruments"]}
+    discrete = {t for t, i in INSTRUMENTS.items() if i.signal in (SIGNAL_DI, SIGNAL_DO)}
+    for r in rows:
+        inst = INSTRUMENTS[r["tag"]]
+        assert r["quality"] not in ("over_range", "under_range"), r
+        assert inst.range_min <= r["value"] <= inst.range_max, r
+        if inst.signal == SIGNAL_LOCAL:
+            assert r["ma"] is None
+        elif r["tag"] not in discrete:
+            assert r["ma"] is not None
+            assert r["value"] != prev[r["tag"]]["value"], f"{r['tag']} did not change on a 1 Hz scan"
+        else:
+            assert r["value_text"] in ("RUN", "STOP")
+            assert r["raw"] in (0, 1)
+    meter = next(r for r in rows if r["tag"] == "DP-201")
+    assert meter["value_text"].endswith("%") and meter["ma"] is not None
+    valve = next(r for r in rows if r["tag"] == "PCV-101")
+    assert 0.0 <= valve["value"] <= 100.0
+
+
+def test_paused_run_does_not_freeze_live():
+    from app.twin import live, registry
+    from app.twin.process import Plant
+
+    paused = Plant(project_id=777, scenario="normal")
+    paused.run.running = False
+    registry.remember(paused)
+    try:
+        a = live.read_live(777)
+        assert a["source"] == "ambient"
+        paused.run.running = True
+        registry.touch(paused.run.run_id)
+        b = live.read_live(777)
+        assert b["source"] == "simulator"
+        # loop PV is the controller's noisy measurement -> changes every scan
+        assert b["loops"]["FIC-101"]["pv"] == next(
+            r["value"] for r in b["instruments"] if r["tag"] == "FIC-101")
+    finally:
+        registry.forget(paused.run.run_id)
+
+
+def test_mongo_record_simulation_run_upserts_by_run_id():
+    from app import mongo
+
+    calls = []
+
+    class Coll:
+        def update_one(self, flt, upd, upsert=False):
+            calls.append((flt, upd, upsert))
+
+    class DB:
+        simulation_runs = Coll()
+
+    class FakeClient:
+        def __getitem__(self, name):
+            return DB()
+
+    assert mongo.record_simulation_run(7, {"run_id": "SIM-A", "label": "x"}, client=FakeClient()) is True
+    flt, upd, upsert = calls[0]
+    assert flt == {"project_id": 7, "run_id": "SIM-A"}
+    assert upd["$set"]["project_id"] == 7 and upd["$set"]["run_id"] == "SIM-A"
+    assert "updated_at" in upd["$set"]
+    assert upsert is True
+    # no run_id -> refused before touching the collection
+    assert mongo.record_simulation_run(7, {"label": "no id"}, client=FakeClient()) is False
+
+
+def test_topology_live_run_lookup():
+    import pytest as _pytest
+    from app.routers.twin import _live_snapshot
+    from app.twin import registry
+    from app.twin.process import Plant
+
+    plant = Plant(project_id=808, scenario="normal")
+    registry.remember(plant)
+    try:
+        snap = _live_snapshot(plant.run.run_id)
+        assert snap["run_id"] == plant.run.run_id
+        with _pytest.raises(Exception) as err:
+            _live_snapshot("SIM-DOES-NOT-EXIST")
+        assert getattr(err.value, "status_code", None) == 404
+    finally:
+        registry.forget(plant.run.run_id)
+
+
+def test_mongo_sidecar_off_by_default():
+    from app import mongo
+
+    state = mongo.status()
+    assert state["state"] == "not_configured"
+    assert state["configured"] is False
+    assert state["telemetry_enabled"] is False
+    assert mongo.record_live_scan(1, {"scan": 1}) is False
+    assert mongo.record_simulation_run(1, {"run_id": "SIM-X"}) is False
+    assert mongo.ping() is False
+
+
+def test_distribution_pressure_inside_transmitter_range():
+    from app.twin.process import Plant
+
+    plant = Plant(project_id=1, scenario="normal")
+    for _ in range(60):
+        plant.step(1, 1.0)
+    assert 0.0 <= plant.s.p_distribution <= 10.0
+
+
 def test_sensor_health_audit():
     from app.twin import sensor_health
 

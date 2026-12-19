@@ -1,5 +1,5 @@
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { ContactShadows, Environment, Html, Lightformer, OrbitControls, PointerLockControls } from "@react-three/drei";
+import { ContactShadows, Environment, Lightformer, OrbitControls, PointerLockControls } from "@react-three/drei";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import type { PlantEquip } from "../plant/layout";
@@ -44,6 +44,92 @@ function CameraRig({ target, signal }: { target: { pos: [number, number, number]
   return null;
 }
 
+// ---------------------------------------------------------------------------
+// label sprites
+//
+// drei's <Html> mounts a nested ReactDOM root per label and unmounts it
+// synchronously inside the parent commit; React 19 rejects that and the host
+// node tree throws "removeChild ... not a child of this node" when the scene
+// unmounts. Labels here are canvas-textured sprites rendered by the same R3F
+// root as the scene: no nested roots, one draw call each, nothing to unmount.
+// ---------------------------------------------------------------------------
+
+const LABEL_FONT = "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
+const NO_RAYCAST = () => null;
+
+interface LabelSpec {
+  color: string;
+  border: string;
+  background: string;
+  fontWeight?: number;
+  letterSpacing?: number;
+}
+
+function makeLabelTexture(text: string, spec: LabelSpec): { tex: THREE.CanvasTexture; aspect: number } {
+  const fontSize = 56;
+  const padX = Math.round(fontSize * 0.55);
+  const padY = Math.round(fontSize * 0.28);
+  const weight = spec.fontWeight ?? 500;
+  const spacing = spec.letterSpacing ?? 0;
+  const font = `${weight} ${fontSize}px ${LABEL_FONT}`;
+
+  const scratch = document.createElement("canvas").getContext("2d");
+  const chars = [...text];
+  let textW = 0;
+  if (scratch) {
+    scratch.font = font;
+    for (const ch of chars) textW += scratch.measureText(ch).width + spacing;
+  }
+  textW = Math.max(1, textW - spacing);
+  const w = Math.ceil(textW + padX * 2);
+  const h = Math.ceil(fontSize * 1.22 + padY * 2);
+
+  const c = document.createElement("canvas");
+  c.width = w; c.height = h;
+  const ctx = c.getContext("2d");
+  if (ctx) {
+    ctx.beginPath();
+    ctx.roundRect(2, 2, w - 4, h - 4, Math.min(14, h * 0.24));
+    ctx.fillStyle = spec.background;
+    ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = spec.border;
+    ctx.stroke();
+
+    ctx.font = font;
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = spec.color;
+    let x = padX;
+    for (const ch of chars) {
+      ctx.fillText(ch, x, h / 2 + 2);
+      x += ctx.measureText(ch).width + spacing;
+    }
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.minFilter = THREE.LinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.anisotropy = 4;
+  return { tex, aspect: w / h };
+}
+
+function LabelSprite({ text, position, height, opacity = 1, ...spec }: LabelSpec & {
+  text: string; position: [number, number, number]; height: number; opacity?: number;
+}) {
+  const { color, border, background, fontWeight, letterSpacing } = spec;
+  const { tex, aspect } = useMemo(
+    () => makeLabelTexture(text, { color, border, background, fontWeight, letterSpacing }),
+    [text, color, border, background, fontWeight, letterSpacing],
+  );
+  useEffect(() => () => tex.dispose(), [tex]);
+  return (
+    <sprite position={position} scale={[height * aspect, height, 1]} renderOrder={20} raycast={NO_RAYCAST}>
+      <spriteMaterial map={tex} transparent depthTest={false} depthWrite={false}
+        opacity={opacity} toneMapped={false} />
+    </sprite>
+  );
+}
+
 function WalkControls({ enabled }: { enabled: boolean }) {
   const { camera } = useThree();
   const keys = useRef<Record<string, boolean>>({});
@@ -77,11 +163,9 @@ function WalkControls({ enabled }: { enabled: boolean }) {
     <>
       <PointerLockControls onLock={() => setLocked(true)} onUnlock={() => setLocked(false)} />
       {!locked && (
-        <Html center position={[0, 3, 8]}>
-          <div style={{ background: "#141414", padding: "6px 10px", borderRadius: 6, color: "#9a9a92", fontSize: 12, border: "1px solid #292929" }}>
-            click to capture mouse · WASD move · Q/E up/down · Esc release
-          </div>
-        </Html>
+        <LabelSprite text="click to capture mouse · WASD move · Q/E up/down · Esc release"
+          position={[0, 3, 8]} height={0.62}
+          color="#c8c8c0" border="#3a3a38" background="#141414" fontWeight={500} />
       )}
     </>
   );
@@ -101,15 +185,9 @@ function ZonePad({ zone, equipment, dim }: { zone: string; equipment: PlantEquip
         <planeGeometry args={[maxX - minX, maxZ - minZ]} />
         <meshStandardMaterial color={color} transparent opacity={dim ? 0.03 : 0.07} />
       </mesh>
-      <Html position={[cx, 0.12, maxZ + 0.6]} center distanceFactor={22}>
-        <div style={{
-          color, fontSize: 9, letterSpacing: 1.6, textTransform: "uppercase", whiteSpace: "nowrap",
-          padding: "1px 6px", borderRadius: 3, background: "rgba(10,10,10,0.8)",
-          border: `1px solid ${color}55`, opacity: dim ? 0.4 : 0.95,
-        }}>
-          {ZONE_SHORT[zone] ?? zone}
-        </div>
-      </Html>
+      <LabelSprite text={`${ZONE_SHORT[zone] ?? zone}`.toUpperCase()}
+        position={[cx, 0.35, maxZ + 0.6]} height={0.62} opacity={dim ? 0.4 : 0.95}
+        color={color} border={`${color}88`} background="rgba(10,10,10,0.82)" fontWeight={600} letterSpacing={7} />
     </group>
   );
 }
@@ -206,15 +284,10 @@ function EquipmentObject({ eq, selected, onSelect, showLabels, live, dim }: {
         </group>
       )}
       {(showLabels || selected || hovered) && (
-        <Html position={[0, 3.4, 0]} center distanceFactor={26}>
-          <div style={{
-            fontSize: 10, fontFamily: "ui-monospace, monospace", padding: "1px 5px", borderRadius: 3,
-            border: `1px solid ${state?.alarm ? "#e05252" : selected ? accent : "#3f4442"}`,
-            background: "rgba(10,11,11,0.9)",
-            color: state?.alarm ? "#f0a0a0" : selected ? "#f2f2ee" : dim ? "#6e6e68" : "#d3d5ce",
-            whiteSpace: "nowrap",
-          }}>{eq.tag}</div>
-        </Html>
+        <LabelSprite text={eq.tag} position={[0, 3.4, 0]} height={0.55} opacity={dim ? 0.55 : 1}
+          color={state?.alarm ? "#f0a0a0" : selected ? "#f2f2ee" : dim ? "#6e6e68" : "#d3d5ce"}
+          border={state?.alarm ? "#e05252" : selected ? accent : "#3f4442"}
+          background="rgba(10,11,11,0.9)" fontWeight={500} />
       )}
     </group>
   );

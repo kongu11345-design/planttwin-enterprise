@@ -29,6 +29,7 @@ $Python   = "C:\Python315\python.exe"
 $Node     = "C:\Program Files\nodejs\node.exe"
 $Ssh      = Join-Path $env:WINDIR "System32\OpenSSH\ssh.exe"
 $SshKey   = Join-Path $env:USERPROFILE ".ssh\planttwin_serveo"
+$Cloudflared = Join-Path $LiveDir "cloudflared.exe"
 $MarkerStart = "<!-- LIVE-URL:START -->"
 $MarkerEnd   = "<!-- LIVE-URL:END -->"
 
@@ -43,7 +44,9 @@ function Log([string]$msg) {
 }
 
 $mutex = New-Object System.Threading.Mutex($false, "Local\PlantTwinKeepLive")
-if (-not $mutex.WaitOne(0)) { Log "another watchdog instance holds the mutex - exiting"; exit 0 }
+# The task scheduler re-fires this script every 2 minutes as a supervisor; a
+# second instance while the first is alive just exits silently.
+if (-not $mutex.WaitOne(0)) { exit 0 }
 
 function Test-Health([string]$url, [int]$timeoutSec = 6) {
     try {
@@ -84,7 +87,9 @@ function Start-Api {
     $err = Join-Path $LiveDir "api-$stamp.err.log"
     $env:DATABASE_URL = "sqlite:///./data/planttwin.db"
     Log "starting API on $ApiPort"
-    $p = Start-Process -FilePath $Python -ArgumentList @("-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", "$ApiPort") `
+    # --timeout-keep-alive 65 keeps idle sockets through the preview proxy
+    # above Node's keep-alive window instead of uvicorn closing them at 5 s.
+    $p = Start-Process -FilePath $Python -ArgumentList @("-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", "$ApiPort", "--timeout-keep-alive", "65") `
         -WorkingDirectory (Join-Path $Root "apps\api") -RedirectStandardOutput $out -RedirectStandardError $err -PassThru -WindowStyle Hidden
     for ($i = 0; $i -lt 45; $i++) {
         Start-Sleep -Milliseconds 1500
@@ -123,6 +128,72 @@ function Stop-TrackedTunnel {
     }
 }
 
+function Stop-AllCloudflared {
+    # Only our own binary - never touch an unrelated cloudflared install.
+    Get-CimInstance Win32_Process -Filter "Name='cloudflared.exe'" -ErrorAction SilentlyContinue |
+        Where-Object { $_.ExecutablePath -and ($_.ExecutablePath -ieq $Cloudflared) } |
+        ForEach-Object {
+            try { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue; Log "killed stale cloudflared pid=$($_.ProcessId)" } catch { }
+        }
+}
+
+function Start-CloudflareTunnel {
+    if (-not (Test-Path $Cloudflared)) { Log "cloudflared.exe not found at $Cloudflared"; return $null }
+    # A previous attempt or an orphan may still hold the log files open; clear it
+    # before launching so the new attempt owns its own pair of logs.
+    Stop-AllCloudflared
+    Start-Sleep -Milliseconds 400
+    $stamp = Get-Date -Format "yyyyMMdd-HHmmss"
+    $out = Join-Path $LiveDir "cloudflared-$stamp.out.log"
+    $err = Join-Path $LiveDir "cloudflared-$stamp.err.log"
+    # Keep only the last 10 attempts' logs.
+    Get-ChildItem -Path $LiveDir -Filter "cloudflared-*.log" -ErrorAction SilentlyContinue |
+        Sort-Object LastWriteTime -Descending | Select-Object -Skip 10 | Remove-Item -Force -ErrorAction SilentlyContinue
+    Log "opening cloudflare quick tunnel -> 127.0.0.1:$WebPort"
+    $p = Start-Process -FilePath $Cloudflared -ArgumentList @("tunnel", "--url", "http://127.0.0.1:$WebPort", "--no-autoupdate", "--protocol", "http2") `
+        -RedirectStandardOutput $out -RedirectStandardError $err -PassThru -WindowStyle Hidden
+    $url = $null
+    for ($i = 0; $i -lt 120; $i++) {
+        Start-Sleep -Milliseconds 500
+        if ($p.HasExited) {
+            $tail = (Get-Content $err -ErrorAction SilentlyContinue | Select-Object -Last 1)
+            Log "cloudflared exited: $tail"
+            return $null
+        }
+        $raw = (Get-Content $out -Raw -ErrorAction SilentlyContinue) + "`n" + (Get-Content $err -Raw -ErrorAction SilentlyContinue)
+        if ($raw -match "https://[a-z0-9-]+\.trycloudflare\.com") { $url = $Matches[0]; break }
+    }
+    if (-not $url) {
+        Log "cloudflared produced no URL in 60 s"
+        try { if (-not $p.HasExited) { $p.Kill() } } catch { }
+        return $null
+    }
+    # Fresh quick-tunnel hostnames can take 30-60 s to appear in the local
+    # resolver; poll up to 120 s so a slow first lookup never discards a good tunnel.
+    for ($i = 0; $i -lt 60; $i++) {
+        $body = & curl.exe -s -m 10 "$url/api/health" 2>$null
+        if ($body -match '"status"\s*:\s*"ok"') {
+            Log "tunnel verified $url pid=$($p.Id) (cloudflare)"
+            return @{ Url = $url; Pid = $p.Id; Kind = "cloudflare" }
+        }
+        if ($p.HasExited) { Log "cloudflared exited during verification"; return $null }
+        Start-Sleep -Seconds 2
+    }
+    Log "cloudflare tunnel $url did not pass /api/health - closing"
+    try { if (-not $p.HasExited) { $p.Kill() } } catch { }
+    return $null
+}
+
+function Start-Tunnel {
+    # Cloudflare quick tunnels hold a route far longer than Serveo's free relay
+    # and never show a browser interstitial. Serveo stays as the fallback for a
+    # machine where the cloudflared binary is missing.
+    $t = Start-CloudflareTunnel
+    if ($t) { return $t }
+    Log "cloudflare tunnel unavailable - falling back to serveo"
+    return Start-ServeoTunnel
+}
+
 function Start-ServeoTunnel {
     if (-not (Test-Path $Ssh)) { Log "ssh.exe not found at $Ssh"; return $null }
     $out = Join-Path $LiveDir "serveo.out.log"
@@ -156,8 +227,8 @@ function Start-ServeoTunnel {
     for ($i = 0; $i -lt 12; $i++) {
         $body = & curl.exe -s -m 20 -H "Accept: */*" "$url/api/health" 2>$null
         if ($body -match '"status"\s*:\s*"ok"') {
-            Log "tunnel verified $url pid=$($p.Id)"
-            return @{ Url = $url; Pid = $p.Id }
+            Log "tunnel verified $url pid=$($p.Id) (serveo)"
+            return @{ Url = $url; Pid = $p.Id; Kind = "serveo" }
         }
         Start-Sleep -Seconds 2
     }
@@ -170,8 +241,11 @@ function Save-State($state) {
     try { $state | ConvertTo-Json | Set-Content -Path $StateFile -Encoding UTF8 } catch { }
 }
 
-function Update-LiveFiles([string]$url) {
-    $suffix = "?serveo-skip-browser-warning=true"
+function Update-LiveFiles([string]$url, [string]$kind) {
+    $suffix = ""
+    if ($kind -eq "serveo") { $suffix = "?serveo-skip-browser-warning=true" }
+    $tunnelName = "Cloudflare"
+    if ($kind -eq "serveo") { $tunnelName = "Serveo" }
     $stamp = Get-Date -Format "yyyy-MM-dd HH:mm"
     $readme = Join-Path $Root "README.md"
     if (Test-Path $readme) {
@@ -182,7 +256,7 @@ $MarkerStart
 
 Quick links: [Dashboard]($url/dashboard$suffix) | [3D Simulator]($url/simulator$suffix) | [3D Plant]($url/plant$suffix) | [Sensor health]($url/sensor-health$suffix) | [Settings]($url/settings$suffix) | [API docs]($url/docs$suffix)
 
-*Live tunnel from the operator's workstation, verified $stamp; a watchdog (`keep-live.ps1`) restarts the API, web preview and tunnel if any of them stop, and rewrites this block when the tunnel URL changes. A free Serveo tunnel hostname rotates on restart; if the link is stale, open the repo README.*
+*Live tunnel from the operator's workstation, verified $stamp; a watchdog (`keep-live.ps1`) restarts the API, web preview and tunnel if any of them stop, and rewrites this block when the tunnel URL changes. The free $tunnelName quick-tunnel hostname rotates on restart; if the link is stale, open the repo README.*
 $MarkerEnd
 "@
         $block = $block -replace "`r`n", "`n"
@@ -193,6 +267,10 @@ $MarkerEnd
             $text = $text + "`n`n" + $block + "`n"
         }
         Set-Content -Path $readme -Value $text -Encoding UTF8 -NoNewline
+    }
+    $serveoNote = ""
+    if ($kind -eq "serveo") {
+        $serveoNote = "- The Serveo free tunnel shows a browser warning page unless the bypass cookie is set. Every link above carries ?serveo-skip-browser-warning=true, which sets the cookie and redirects to the clean page. If you land on Serveo Browser Warning, click Continue to Site.`n"
     }
     $md = @"
 # Live prototype
@@ -209,17 +287,14 @@ $MarkerEnd
 | Landing page | <$url/landing$suffix> |
 | API docs (Swagger) | <$url/docs$suffix> |
 
-Public via a serveo.net tunnel from the operator's machine, last verified $stamp. A resident
+Public via a $tunnelName quick tunnel from the operator's machine, last verified $stamp. A resident
 watchdog (``keep-live.ps1``) restarts the API, the web preview and the tunnel if any of them
 stop, and rewrites this file + the README block when the tunnel URL changes. The URL rotates
 when the tunnel restarts - check the README for the current one.
 
 Notes:
 
-- The Serveo free tunnel shows a browser warning page unless the bypass cookie is set. Every
-  link above carries ``?serveo-skip-browser-warning=true``, which sets the cookie and redirects
-  to the clean page. If you land on **Serveo Browser Warning**, click **Continue to Site**.
-- The tunnel routes to the Vite preview server on port 4173, which proxies ``/api/*`` to the
+$serveoNote- The tunnel routes to the Vite preview server on port 4173, which proxies ``/api/*`` to the
   FastAPI process on port 8000 (``preview.proxy`` in ``apps/web/vite.config.ts``), so the UI
   and the API share one origin.
 - This is a tunnel from the operator's machine, not a hosting deployment. Run
@@ -231,9 +306,9 @@ Notes:
     Set-Content -Path (Join-Path $Root "LIVE_DEMO.md") -Value $md -Encoding UTF8
 }
 
-function Publish-Url([string]$url) {
+function Publish-Url([string]$url, [string]$kind) {
     try {
-        Update-LiveFiles $url
+        Update-LiveFiles $url $kind
     } catch { Log "update files failed: $($_.Exception.Message)"; return }
     $cfg = $null
     if (Test-Path $ConfigFile) { try { $cfg = Get-Content $ConfigFile -Raw | ConvertFrom-Json } catch { } }
@@ -272,11 +347,54 @@ function Publish-Url([string]$url) {
 
 # ---- main loop -------------------------------------------------------------------------
 
-$state = @{ tunnelPid = $null; tunnelUrl = $null; publishedUrl = $null }
+$state = @{ tunnelPid = $null; tunnelUrl = $null; publishedUrl = $null; tunnelKind = "cloudflare" }
 if (Test-Path $StateFile) {
-    try { $s = Get-Content $StateFile -Raw | ConvertFrom-Json; $state.tunnelPid = $s.tunnelPid; $state.tunnelUrl = $s.tunnelUrl; $state.publishedUrl = $s.publishedUrl } catch { }
+    try { $s = Get-Content $StateFile -Raw | ConvertFrom-Json; $state.tunnelPid = $s.tunnelPid; $state.tunnelUrl = $s.tunnelUrl; $state.publishedUrl = $s.publishedUrl; if ($s.tunnelKind) { $state.tunnelKind = $s.tunnelKind } } catch { }
 }
+
+function Test-TrackedTunnelAlive($st) {
+    if (-not $st.tunnelPid) { return $false }
+    return [bool](Get-Process -Id ([int]$st.tunnelPid) -ErrorAction SilentlyContinue)
+}
+
+function Try-AdoptCloudflare($st) {
+    # A watchdog that was killed mid-start can leave a healthy cloudflared behind.
+    # Adopt it (URL is in its own log) instead of tearing down a working tunnel.
+    $procs = @(Get-CimInstance Win32_Process -Filter "Name='cloudflared.exe'" -ErrorAction SilentlyContinue |
+        Where-Object { $_.ExecutablePath -and ($_.ExecutablePath -ieq $Cloudflared) } |
+        Sort-Object CreationDate -Descending)
+    if (-not $procs.Count) { return $null }
+    $logs = @(Get-ChildItem -Path $LiveDir -Filter "cloudflared-*.err.log" -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 3)
+    foreach ($log in $logs) {
+        $raw = Get-Content $log.FullName -Raw -ErrorAction SilentlyContinue
+        if ($raw -and ($raw -match "https://[a-z0-9-]+\.trycloudflare\.com")) {
+            $url = $Matches[0]
+            $body = & curl.exe -s -m 12 "$url/api/health" 2>$null
+            if ($body -match '"status"\s*:\s*"ok"') {
+                $procId = [int]$procs[0].ProcessId
+                Log "adopted running cloudflared pid=$procId $url"
+                return @{ Url = $url; Pid = $procId; Kind = "cloudflare" }
+            }
+        }
+    }
+    return $null
+}
+
 Log "watchdog started (pid=$PID, root=$Root)"
+if (-not (Test-TrackedTunnelAlive $state)) {
+    $ad = Try-AdoptCloudflare $state
+    if ($ad) {
+        $state.tunnelUrl = $ad.Url
+        $state.tunnelPid = $ad.Pid
+        $state.tunnelKind = $ad.Kind
+        Save-State $state
+        if ($state.publishedUrl -ne $ad.Url) {
+            Publish-Url $ad.Url $ad.Kind
+            $state.publishedUrl = $ad.Url
+            Save-State $state
+        }
+    }
+}
 
 # Ask Windows to stay out of idle sleep while the watchdog runs (ES_CONTINUOUS | ES_SYSTEM_REQUIRED).
 # Display may still turn off. Does not override a manual Sleep or a closed laptop lid.
@@ -318,13 +436,14 @@ while ($true) {
             if ($tunnelFails -ge 3) {
                 Log "tunnel $($state.tunnelUrl) unhealthy - restarting"
                 Stop-TrackedTunnel $state
-                $t = Start-ServeoTunnel
+                $t = Start-Tunnel
                 if ($t) {
                     $state.tunnelUrl = $t.Url
                     $state.tunnelPid = $t.Pid
+                    $state.tunnelKind = $t.Kind
                     Save-State $state
                     if ($state.publishedUrl -ne $t.Url) {
-                        Publish-Url $t.Url
+                        Publish-Url $t.Url $t.Kind
                         $state.publishedUrl = $t.Url
                     }
                     Save-State $state

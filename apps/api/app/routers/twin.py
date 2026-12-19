@@ -8,12 +8,13 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from .. import mongo
 from ..db import get_db
 from ..models import (
     AuditLog, CalibrationRecord, CommissioningRun, Equipment, Finding, LoopConfig, PunchItem,
     Tag, TrainingProgress, WorkOrder,
 )
-from ..twin import commissioning, plc, sensor_health as sensor_health_mod, topology
+from ..twin import commissioning, live as live_mod, plc, sensor_health as sensor_health_mod, topology
 from ..twin.instruments import BY_VARIABLE, INSTRUMENTS, as_dict
 from ..twin.library import LIBRARY, LIBRARY_BY_ID, TAG_TO_TYPE
 from ..twin.pid import PIDConfig, step_metrics
@@ -56,6 +57,20 @@ def instruments(project_id: int):
         out.append(d)
     return {"instruments": out, "count": len(out),
             "variables": {k: len(v) for k, v in BY_VARIABLE.items()}}
+
+
+@router.get("/{project_id}/twin/live")
+def live(project_id: int):
+    """One 1 s scan of every instrument: value, unit, mA, raw count, alarm state.
+
+    When the optional MongoDB sidecar is enabled (MONGODB_TELEMETRY_ENABLED),
+    the scan is mirrored into ``live_scans`` best-effort — an Atlas hiccup can
+    never slow down or fail this 1 Hz endpoint.
+    """
+    snap = live_mod.read_live(project_id)
+    if mongo.telemetry_enabled():
+        mongo.record_live_scan(project_id, snap)
+    return snap
 
 
 @router.get("/{project_id}/twin/instruments/{tag}")
@@ -899,15 +914,17 @@ def efficiency_compare(project_id: int, seconds: int = 300,
 def _live_snapshot(run_id: str | None) -> dict | None:
     """Pull the live snapshot from the run registry when a run ID is supplied.
 
-    Lazy import: the simulation router owns the registry, and importing it at
-    module scope would couple two routers that otherwise never meet.
+    The registry lives in ``app.twin.registry`` so the simulation router and
+    these topology endpoints resolve the same live Plant instances. A run ID
+    that is not held by this process is a 404, never a silent 500.
     """
     if not run_id:
         return None
-    from . import simulation
-    plant = simulation._RUNS.get(run_id)
+    from ..twin import registry
+    plant = registry.get(run_id)
     if plant is None:
         raise HTTPException(404, f"run {run_id} is not live in this process")
+    registry.touch(run_id)
     return plant.snapshot()
 
 

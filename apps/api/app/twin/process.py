@@ -589,7 +589,7 @@ class Plant:
 
         # distribution pressure follows the outlet valve and tank head
         head_tank = (s.tk102_pct / 100.0) * TK102_HEIGHT_M * 0.098
-        p_dist = head_tank + 0.0045 * s.q_outlet ** 2 + 1.2
+        p_dist = head_tank + 0.0012 * s.q_outlet ** 2 + 1.2
         if self._blocked():
             p_dist += 2.0
         s.p_distribution += (p_dist - s.p_distribution) * min(1.0, dt / 4.0)
