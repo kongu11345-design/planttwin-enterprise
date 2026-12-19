@@ -16,7 +16,12 @@ Nothing breaks if MongoDB is left blank. The app starts, `/api/health` reports
 - **Active API sidecar (the only MongoDB used by the backend):** MongoDB Atlas
   `Cluster0` at `cluster0.guwwnic.mongodb.net`, database `rikash`, user
   `rikashks23eie_db_user`. The password lives only in the git-ignored
-  `apps/api/.env` (`MONGODB_URI=...`, `MONGODB_DB=rikash`).
+  `apps/api/.env` (`MONGODB_URI=...`, `MONGODB_DB=rikash`). The active URI is
+  the Atlas **legacy multi-host string**
+  (`mongodb://<user>:<pass>@ac-l6xtfiq-shard-00-0{0,1,2}.guwwnic.mongodb.net:27017/?ssl=true&replicaSet=atlas-dc8sny-shard-0&authSource=admin&compressors=zlib`);
+  the `mongodb+srv://...@cluster0.guwwnic.mongodb.net/?compressors=zlib` form
+  works too and both connect to the same cluster. `mongo_check.py --write-test`,
+  the FastAPI backend and the Node driver (`apps/mongo-node`) all pass on it.
 - **Local fallback:** MongoDB Community 8.0.40 may run as a user-mode `mongod` on
   `127.0.0.1:27017` (supervised by `keep-live.ps1`, data in
   `%LOCALAPPDATA%\planttwin-live\mongodb-data`). The API does not point at it;

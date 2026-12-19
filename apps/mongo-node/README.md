@@ -49,7 +49,10 @@ export async function disconnectFromMongoDB() {
 
 On a hosted Node service set `MONGODB_URI` (and `MONGODB_DB=rikash` if you want
 to be explicit) in the platform environment. Never commit the URI — `.env` is
-git-ignored and the repo ships only `.env.example`.
+git-ignored and the repo ships only `.env.example`. Both the SRV string
+(`mongodb+srv://...@cluster0.guwwnic.mongodb.net/...`) and the legacy multi-host
+string (`mongodb://...@ac-l6xtfiq-shard-00-0x.guwwnic.mongodb.net:27017,.../?ssl=true&replicaSet=atlas-dc8sny-shard-0&authSource=admin&compressors=zlib`)
+work; the local `apps/api/.env` currently holds the legacy form.
 
 ## Verify
 
