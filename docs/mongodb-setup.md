@@ -13,23 +13,24 @@ Nothing breaks if MongoDB is left blank. The app starts, `/api/health` reports
 
 ## Current wiring on this workstation (2026-12-19)
 
-- **Active API sidecar:** MongoDB Atlas `Cluster0` at
-  `cluster0.4sloakl.mongodb.net`, database `rikash`, user
-  `kongu11345_db_user` (`atlasAdmin`). The password lives only in the
-  git-ignored `apps/api/.env` (`MONGODB_URI=...`, `MONGODB_DB=rikash`).
-  Compass's saved `kongu11345_db_user` connection points to the same host and
-  database, with its password in Compass's encrypted store.
-- **Local fallback:** MongoDB Community 8.0.40 runs as a user-mode `mongod` on
+- **Active API sidecar (the only MongoDB used by the backend):** MongoDB Atlas
+  `Cluster0` at `cluster0.guwwnic.mongodb.net`, database `rikash`, user
+  `rikashks23eie_db_user`. The password lives only in the git-ignored
+  `apps/api/.env` (`MONGODB_URI=...`, `MONGODB_DB=rikash`).
+- **Local fallback:** MongoDB Community 8.0.40 may run as a user-mode `mongod` on
   `127.0.0.1:27017` (supervised by `keep-live.ps1`, data in
-  `%LOCALAPPDATA%\planttwin-live\mongodb-data`). Compass's `infra` connection
-  uses it; section 4b below covers it.
-- **`MONGODB_TELEMETRY_ENABLED=false`:** one `/twin/live` scan is ~16 KB, so
-  mirroring it at 1 Hz writes ~1.4 GB/day — far beyond an M0 512 MB cluster.
-  `simulation_runs` upserts work with the flag off.
+  `%LOCALAPPDATA%\planttwin-live\mongodb-data`). The API does not point at it;
+  Compass's `infra` connection uses it; section 4b below covers it.
+- **`MONGODB_TELEMETRY_ENABLED=true`:** every forwarded `/api/projects/{id}/twin/live`
+  scan is archived to `rikash.live_scans` by a background writer with a bounded
+  queue (never blocks the 1 Hz response). The TTL index `stored_at_ttl` removes
+  documents after `MONGODB_TTL_SECONDS` (604800 s = 7 days). If Atlas is slow or
+  unreachable the API stays healthy and the demo keeps showing live data.
 - **Verified:** `python tools/mongo_check.py --write-test` exits 0 against Atlas
-  `/rikash`; `POST /api/projects/1/sim/{run_id}/record` writes a
-  `rikash.simulation_runs` document; indexes `simulation_runs.project_run`,
-  `live_scans.project_ts` and `live_scans.stored_at_ttl` exist.
+  `/rikash`; forwarded scans from the Pages demo land in `rikash.live_scans`;
+  indexes `live_scans.project_ts` and `live_scans.stored_at_ttl` exist;
+  with an unreachable `MONGODB_URI` the API still answers `/api/health` and
+  `/twin/live` in ~20 ms.
 
 ---
 
