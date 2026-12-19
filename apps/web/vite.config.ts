@@ -49,20 +49,24 @@ const tunnelKeepAlive: Plugin = {
   },
 };
 
-// `vite build --mode staticdemo` produces the standalone GitHub Pages site:
-// files are emitted under /planttwin-enterprise/ and three static-hosting
-// companions land next to index.html:
+// `vite build --mode staticdemo` produces the standalone GitHub Pages site in
+// a SEPARATE output folder (`dist-static`, never overwriting the normal `dist`
+// that `vite preview` serves through the tunnel): files are emitted under
+// /planttwin-enterprise/ and three static-hosting companions land next to
+// index.html:
 //   * 404.html      - copy of index.html so deep links like /dashboard resolve
 //                     to the SPA on GitHub Pages;
 //   * .nojekyll     - stop Jekyll from touching the hashed asset folder;
 //   * api-base.json - optional { url } the in-tab demo probes for a live
 //                     backend (the operator's tunnel). Empty = pure standalone.
+const STATIC_OUT_DIR = "dist-static";
+
 const staticDemoOutputs = (enabled: boolean): Plugin => ({
   name: "planttwin-static-demo-outputs",
   apply: "build",
   closeBundle() {
     if (!enabled) return;
-    const dist = resolve(process.cwd(), "dist");
+    const dist = resolve(process.cwd(), STATIC_OUT_DIR);
     copyFileSync(resolve(dist, "index.html"), resolve(dist, "404.html"));
     writeFileSync(resolve(dist, ".nojekyll"), "");
     const backend = (process.env.DEMO_API_BASE ?? "").trim().replace(/\/+$/, "");
@@ -91,6 +95,6 @@ export default defineConfig(({ mode }) => {
       cors: false,
       proxy: apiProxy,
     },
-    build: { chunkSizeWarningLimit: 2000 },
+    build: { chunkSizeWarningLimit: 2000, ...(demo ? { outDir: STATIC_OUT_DIR, emptyOutDir: true } : {}) },
   };
 });

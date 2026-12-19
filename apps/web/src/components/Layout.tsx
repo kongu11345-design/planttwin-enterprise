@@ -125,6 +125,16 @@ export default function Layout() {
   const loc = useLocation();
   const liveAge = receivedAt ? Math.max(0, Math.round((Date.now() - receivedAt) / 1000)) : null;
   const liveOk = !!live && !stale;
+  // Backend attachment state. In the standalone Pages demo the in-tab engine
+  // probes a real FastAPI backend and forwards /api/* to it when reachable; in
+  // the full app there is no demo shim and /api/* is the same-origin backend.
+  const ptDemo = (window as unknown as { __ptDemo?: { backend?: () => string | null } }).__ptDemo;
+  const demoBackend = ptDemo?.backend?.() ?? null;
+  const backendLabel = !ptDemo
+    ? "FastAPI backend · this origin"
+    : demoBackend
+      ? `backend connected · ${demoBackend.replace(/^https?:\/\//, "")}`
+      : "backend not connected · in-tab engine";
   return (
     <div className="flex h-full">
       <aside className="w-64 shrink-0 border-r border-slate-700/70 bg-navy-900 flex flex-col">
@@ -173,6 +183,13 @@ export default function Layout() {
             <span>{liveOk ? "live 1 Hz" : stale ? "live stale" : "connecting"}</span>
             <span className="ml-auto font-mono text-2xs text-slate-500">
               {live ? `scan #${live.scan}` : "—"}
+            </span>
+          </div>
+          <div className="flex items-center gap-1.5 font-mono text-2xs"
+            title={backendLabel}>
+            <span className={!ptDemo || demoBackend ? "w-1.5 h-1.5 rounded-full bg-emerald-400" : "w-1.5 h-1.5 rounded-full bg-amber-400"} />
+            <span className={!ptDemo || demoBackend ? "text-emerald-300" : "text-amber-300"}>
+              {!ptDemo ? "backend: attached" : demoBackend ? "backend: attached" : "backend: in-tab · retrying"}
             </span>
           </div>
           <div className="flex items-center gap-1.5 font-mono text-2xs text-slate-500">

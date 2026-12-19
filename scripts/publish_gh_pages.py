@@ -30,7 +30,7 @@ OWNER = "kongu11345-design"
 REPO = "planttwin-enterprise"
 BRANCH = "gh-pages"
 ROOT = Path(__file__).resolve().parents[1]
-DIST = ROOT / "apps" / "web" / "dist"
+DIST = ROOT / "apps" / "web" / "dist-static"
 
 
 def load_token() -> str:

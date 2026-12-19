@@ -40,7 +40,14 @@ telemetry generator advances every reading once per second from a captured plant
 every other API call is answered from captured fixtures with in-memory mutation handlers. When
 `gh-pages` `api-base.json` points at a reachable tunnel, the same demo forwards `/api/*` to the
 real FastAPI backend and falls back to the in-browser engine if it disappears. Built with
-`npm run build:static` in `apps/web` and published with `python scripts/publish_gh_pages.py`.
+`npm run build:static` (`dist-static/`) in `apps/web` and published with
+`python scripts/publish_gh_pages.py`; the normal `npm run build` (`dist/`) is kept separate so
+the preview server behind the tunnel always serves the full application.
+- **Backend attach on the Pages demo:** the probe waits 4 s for `/api/health` (a cold quick tunnel
+  can take 1-4 s) and retries at 4/8/15/30 s until the backend answers. The sidebar shows
+  `backend: attached` with the host, or `backend: in-tab · retrying`. When attached, every
+  forwarded `/twin/live` scan is mirrored into MongoDB Atlas (`rikash.live_scans`, TTL-indexed)
+  by the API's optional sidecar (`MONGODB_TELEMETRY_ENABLED=true` in `apps/api/.env`).
 
 The **tunnel URL** is the **full application** — React frontend + FastAPI backend + seeded SQLite
 database — running on the operator's workstation. Verified through the public hostname with

@@ -8,6 +8,7 @@ data/
 *.db-wal
 node_modules/
 dist/
+dist-static/
 .env
 .DS_Store
 generated-reports/

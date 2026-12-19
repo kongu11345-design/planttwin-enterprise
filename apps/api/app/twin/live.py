@@ -81,29 +81,24 @@ def _hash_u32(tag: str, n: int, salt: int = 0) -> int:
     return x
 
 
-_JITTER_STEPS = (2, 3, 2, 4, 3, 2, 3, 2)
-_JITTER_STEPS_SMALL = (2, 3)
-
-
 def _jitter(tag: str, tick: int, span: int) -> int:
     """Integer ADC-count jitter in [-span, span], never repeating between ticks.
 
     Quantised to the displayed least-significant digit the way a real input
-    card flips its last count from scan to scan. Closed-form cumulative walk
-    around the register: every step advances by 2..4 counts (2..3 when the
-    register is only 5 counts wide), so the circular step is always in
-    [2, width - 2] and the *linear* gap between consecutive ticks is at least
-    two counts. Rounding to the display resolution therefore cannot land on
-    the same number on two consecutive scans even when the process is dead
-    still.
+    card flips its last count from scan to scan. Closed-form register walk:
+    the count advances by a fixed 2 counts per tick on an odd ring of at
+    least 13 counts (span >= 6, enforced by the caller).
+
+    Why 13+ and a fixed 2: several browser tabs polling the shared 1 Hz feed
+    advance the scan counter faster than one client polls, so a displayed
+    scan can skip 2-5 ticks. On a ring of 7/9 counts a variable 2..4-count
+    step summed to 7/9 over a 3-tick skip and wrapped onto the same count.
+    Here a skip of 1-5 ticks lands 2-10 counts away from zero on a 13+ ring,
+    so every reading still moves on the displayed scan.
     """
     width = 2 * span + 1
-    steps = _JITTER_STEPS if width >= 7 else _JITTER_STEPS_SMALL
-    period = len(steps)
-    cycles, rem = divmod(max(0, tick), period)
-    advance = cycles * sum(steps) + sum(steps[:rem])
     base = _hash_u32(tag, 0, 7) % width
-    return (base + advance) % width - span
+    return ((base + 2 * max(0, tick)) % width) - span
 
 
 def _noise(tag: str, t: float, amplitude: float) -> float:
@@ -118,10 +113,10 @@ def _noise(tag: str, t: float, amplitude: float) -> float:
     inst = INSTRUMENTS.get(tag)
     lsb = _LSB.get(tag, 10.0 ** -_decimals(inst) if inst is not None else 0.01)
     tick = int(math.floor(t + 1e-9))
-    span = min(20, max(3, int(round(amplitude / lsb / 1.5))))
+    span = max(6, min(20, max(3, int(round(amplitude / lsb / 1.5)))))
     phase = _phase(tag)
     smooth = min(amplitude, 0.35 * lsb) * (
-        0.60 * math.sin(0.7 * t + phase) + 0.40 * math.sin(2.1 * t + phase * 2.1)
+        0.60 * math.sin(0.7 * t + phase) + 0.40 * math.sin(1.9 * t + phase * 1.9)
     )
     return _jitter(tag, tick, span) * lsb + smooth
 

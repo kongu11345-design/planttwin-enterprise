@@ -63,6 +63,11 @@ const FORWARD_TIMEOUT_MS = 2000;
 const LIVE_FORWARD_TIMEOUT_MS = 700;
 const BACKOFF_MS = 300_000;
 const LIVE_BACKOFF_MS = 45_000;
+// A quick tunnel can take 1-4 s to answer a cold /api/health, so the attach
+// probe waits longer than the per-poll budget and keeps retrying (with a
+// growing gap, capped at 30 s) until the backend answers or the page closes.
+const PROBE_TIMEOUT_MS = 4000;
+const PROBE_RETRY_MS = [4000, 8000, 15000, 30000];
 
 class HttpError extends Error {
   status: number;
@@ -1037,7 +1042,8 @@ async function loadDemo(): Promise<void> {
   initState();
 }
 
-async function probeBackend(): Promise<void> {
+async function probeBackend(attempt = 0): Promise<void> {
+  let retry = true;
   try {
     const params = new URLSearchParams(location.search);
     let url =
@@ -1056,19 +1062,27 @@ async function probeBackend(): Promise<void> {
         if (typeof cfg?.url === "string") url = cfg.url;
       }
     }
-    if (!url) return;
+    if (!url) {
+      retry = false; // pure standalone build: nothing to attach to
+      return;
+    }
     url = url.replace(/\/+$/, "");
     const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 2000);
-    const res = await nativeFetch(`${url}/api/health`, { signal: ctrl.signal, cache: "no-store" });
-    clearTimeout(timer);
+    const timer = setTimeout(() => ctrl.abort(), PROBE_TIMEOUT_MS);
+    const res = await nativeFetch(`${url}/api/health`, { signal: ctrl.signal, cache: "no-store" }).finally(() => {
+      clearTimeout(timer);
+    });
     if (res.ok) {
       backendUrl = url;
       console.info("[planttwin demo] connected to backend", url);
+      return;
     }
   } catch {
-    /* no backend attached — the in-browser engine stays primary */
+    /* backend not up yet or tunnel slow - retry below */
   }
+  if (!retry) return;
+  const delay = PROBE_RETRY_MS[Math.min(attempt, PROBE_RETRY_MS.length - 1)];
+  window.setTimeout(() => { void probeBackend(attempt + 1); }, delay);
 }
 
 /** Install the in-browser backend. Call once, before React renders. */

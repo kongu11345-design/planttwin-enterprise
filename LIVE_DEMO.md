@@ -36,6 +36,13 @@ Notes:
   and the API share one origin.
 - The permanent demo is served from the `gh-pages` branch of
   `kongu11345-design/planttwin-enterprise`, built with `npm run build:static` in
-  `apps/web` (base `/planttwin-enterprise/`, deep links via `404.html`).
+  `apps/web` into `dist-static/` (base `/planttwin-enterprise/`, deep links via `404.html`).
+  The normal `npm run build` goes to `dist/` and is what the preview server behind the tunnel
+  serves, so a Pages publish never overwrites the full app bundle.
+- Backend attach: the Pages demo probes `api-base.json` -> `/api/health` with a 4 s timeout and
+  retries every 4/8/15/30 s until the FastAPI backend answers; the sidebar reports
+  `backend: attached` (with the host) or `backend: in-tab · retrying`. Attached live polls are
+  forwarded to the API, which mirrors each scan into MongoDB Atlas `rikash.live_scans`
+  (`MONGODB_TELEMETRY_ENABLED=true` in `apps/api/.env`).
 - Everything in the app is simulated data seeded on first start; do not enter real secrets on
   the public demo instance.
