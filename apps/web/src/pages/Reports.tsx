@@ -5,6 +5,14 @@ import { Card, ErrorBox, SectionTitle } from "../components/ui";
 
 interface Generated { kind: string; filename: string; bytes: number; url: string; }
 
+// Pages demo attached to a remote FastAPI backend: a relative /api/... URL
+// belongs to the backend origin, not the static Pages host (where /api/... is
+// a 404). In the full app there is no demo shim and the same-origin path works.
+function resolveDownload(url: string): string {
+  const backend = (window as unknown as { __ptDemo?: { backend?: () => string | null } }).__ptDemo?.backend?.();
+  return backend && url.startsWith("/api/") ? `${backend}${url}` : url;
+}
+
 const KINDS: Array<["pdf" | "xlsx" | "pptx", string, string]> = [
   ["pdf", "PDF engineering package", "Project, registers, findings, coverage and verification recommendations."],
   ["xlsx", "Excel engineering package", "Nine worksheets: instrument, equipment, valve, pipeline, drawing, mapping, findings, revisions, products."],
@@ -54,7 +62,7 @@ export default function Reports() {
                 <div className="font-mono text-slate-200">{it.filename}</div>
                 <div className="text-slate-500">{it.kind.toUpperCase()} · {(it.bytes / 1024).toFixed(1)} KB</div>
               </div>
-              <a className="btn text-xs" href={it.url} download>Download</a>
+              <a className="btn text-xs" href={resolveDownload(it.url)} download>Download</a>
             </div>
           ))}
         </div>
