@@ -1,0 +1,15 @@
+{
+  "name": "planttwin-mongo-node",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Official Node.js MongoDB driver connection for PlantTwin Enterprise (Atlas cluster0.guwwnic.mongodb.net, db rikash)",
+  "main": "mongo.js",
+  "scripts": {
+    "check": "node check.mjs",
+    "live": "node live.mjs"
+  },
+  "dependencies": {
+    "mongodb": "^7.10.1"
+  }
+}
