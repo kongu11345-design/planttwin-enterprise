@@ -1,28 +1,37 @@
 ﻿# Live prototype
 
-**Open the running prototype:** <https://disks-minimize-scope-argument.trycloudflare.com/>
+**Permanent live demo (GitHub Pages, opens independently, no tunnel required):** <https://kongu11345-design.github.io/planttwin-enterprise/>
 
-| page | link |
-| --- | --- |
-| Dashboard | <https://disks-minimize-scope-argument.trycloudflare.com/dashboard> |
-| 3D Process Simulator | <https://disks-minimize-scope-argument.trycloudflare.com/simulator> |
-| 3D Plant (material replicas) | <https://disks-minimize-scope-argument.trycloudflare.com/plant> |
-| Sensor health audit | <https://disks-minimize-scope-argument.trycloudflare.com/sensor-health> |
-| Settings (accent colour) | <https://disks-minimize-scope-argument.trycloudflare.com/settings> |
-| Landing page | <https://disks-minimize-scope-argument.trycloudflare.com/landing> |
-| API docs (Swagger) | <https://disks-minimize-scope-argument.trycloudflare.com/docs> |
+**Full live backend via the current tunnel:** <https://disks-minimize-scope-argument.trycloudflare.com/>
 
-Public via a Cloudflare quick tunnel from the operator's machine, last verified 2026-12-19 06:17. A resident
-watchdog (`keep-live.ps1`) restarts the API, the web preview and the tunnel if any of them
-stop, and rewrites this file + the README block when the tunnel URL changes. The URL rotates
-when the tunnel restarts - check the README for the current one.
+| page | permanent demo | live backend (current tunnel) |
+| --- | --- | --- |
+| Dashboard | <https://kongu11345-design.github.io/planttwin-enterprise/dashboard> | <https://disks-minimize-scope-argument.trycloudflare.com/dashboard> |
+| 3D Process Simulator | <https://kongu11345-design.github.io/planttwin-enterprise/simulator> | <https://disks-minimize-scope-argument.trycloudflare.com/simulator> |
+| 3D Plant (material replicas) | <https://kongu11345-design.github.io/planttwin-enterprise/plant> | <https://disks-minimize-scope-argument.trycloudflare.com/plant> |
+| Sensor health audit | <https://kongu11345-design.github.io/planttwin-enterprise/sensor-health> | <https://disks-minimize-scope-argument.trycloudflare.com/sensor-health> |
+| Settings (accent colour) | <https://kongu11345-design.github.io/planttwin-enterprise/settings> | <https://disks-minimize-scope-argument.trycloudflare.com/settings> |
+| Landing page | <https://kongu11345-design.github.io/planttwin-enterprise/landing> | <https://disks-minimize-scope-argument.trycloudflare.com/landing> |
+| API docs (Swagger) | - | <https://disks-minimize-scope-argument.trycloudflare.com/docs> |
+
+The GitHub Pages demo is a static build with a browser-side 1 Hz telemetry engine and bundled
+API fixtures. It opens and keeps ticking with no backend attached, and connects to the live
+FastAPI backend automatically whenever the tunnel below is reachable (it reads the current
+tunnel URL from `gh-pages` `api-base.json`, which the watchdog updates on every rotation).
+
+The full live backend is public via a Cloudflare quick tunnel from the operator's machine, last
+verified 2026-12-19 06:30. A resident watchdog (`keep-live.ps1`) restarts the API, the web
+preview and the tunnel if any of them stop, and rewrites this file + the README block +
+`gh-pages` `api-base.json` when the tunnel URL changes. The URL rotates when the tunnel
+restarts - check the README for the current one.
 
 Notes:
 
 - The tunnel routes to the Vite preview server on port 4173, which proxies `/api/*` to the
   FastAPI process on port 8000 (`preview.proxy` in `apps/web/vite.config.ts`), so the UI
   and the API share one origin.
-- This is a tunnel from the operator's machine, not a hosting deployment. Run
-  `share-public.ps1` to issue a fresh URL, or deploy the `Dockerfile` for permanent hosting.
+- The permanent demo is served from the `gh-pages` branch of
+  `kongu11345-design/planttwin-enterprise`, built with `npm run build:static` in
+  `apps/web` (base `/planttwin-enterprise/`, deep links via `404.html`).
 - Everything in the app is simulated data seeded on first start; do not enter real secrets on
   the public demo instance.

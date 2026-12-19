@@ -1,3 +1,5 @@
+import { copyFileSync, writeFileSync } from "node:fs";
+import { resolve } from "node:path";
 import type { Plugin } from "vite";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
@@ -47,17 +49,48 @@ const tunnelKeepAlive: Plugin = {
   },
 };
 
-export default defineConfig({
-  plugins: [react(), tunnelKeepAlive],
-  server: {
-    port: 5173,
-    proxy: apiProxy,
+// `vite build --mode staticdemo` produces the standalone GitHub Pages site:
+// files are emitted under /planttwin-enterprise/ and three static-hosting
+// companions land next to index.html:
+//   * 404.html      - copy of index.html so deep links like /dashboard resolve
+//                     to the SPA on GitHub Pages;
+//   * .nojekyll     - stop Jekyll from touching the hashed asset folder;
+//   * api-base.json - optional { url } the in-tab demo probes for a live
+//                     backend (the operator's tunnel). Empty = pure standalone.
+const staticDemoOutputs = (enabled: boolean): Plugin => ({
+  name: "planttwin-static-demo-outputs",
+  apply: "build",
+  closeBundle() {
+    if (!enabled) return;
+    const dist = resolve(process.cwd(), "dist");
+    copyFileSync(resolve(dist, "index.html"), resolve(dist, "404.html"));
+    writeFileSync(resolve(dist, ".nojekyll"), "");
+    const backend = (process.env.DEMO_API_BASE ?? "").trim().replace(/\/+$/, "");
+    writeFileSync(resolve(dist, "api-base.json"), `${JSON.stringify({ url: backend })}\n`);
   },
-  preview: {
-    port: 4173,
-    host: "127.0.0.1",
-    allowedHosts: true,
-    proxy: apiProxy,
-  },
-  build: { chunkSizeWarningLimit: 2000 },
+});
+
+export default defineConfig(({ mode }) => {
+  const demo = mode === "staticdemo";
+  return {
+    base: demo ? "/planttwin-enterprise/" : "/",
+    plugins: [react(), tunnelKeepAlive, staticDemoOutputs(demo)],
+    server: {
+      port: 5173,
+      proxy: apiProxy,
+      // Vite 6 answers CORS preflights itself unless cors is disabled. The
+      // GitHub Pages demo (https://kongu11345-design.github.io) calls /api/*
+      // cross-origin through the tunnel, so OPTIONS must reach FastAPI's
+      // CORSMiddleware instead of being answered without Allow-Origin here.
+      cors: false,
+    },
+    preview: {
+      port: 4173,
+      host: "127.0.0.1",
+      allowedHosts: true,
+      cors: false,
+      proxy: apiProxy,
+    },
+    build: { chunkSizeWarningLimit: 2000 },
+  };
 });

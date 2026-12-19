@@ -4,6 +4,11 @@ import type {
 } from "../types";
 
 const BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "";
+// Static demo (GitHub Pages) bundles drawings, page renders and sample reports
+// under BASE_URL/demo/... and answers /api/* in the tab. VITE_STATIC_DEMO is
+// set only by `vite build --mode staticdemo`.
+const STATIC_DEMO = import.meta.env.VITE_STATIC_DEMO === "1";
+const demoAsset = (rel: string) => `${import.meta.env.BASE_URL || "/"}${rel.replace(/^\/+/, "")}`;
 const RETRY_DELAYS_MS = [250, 700];
 const TRANSIENT_STATUS = new Set([502, 503, 504]);
 
@@ -58,10 +63,12 @@ export const api = {
   projects: () => req<Project[]>("/api/projects"),
   dashboard: (projectId: number) => req<DashboardData>(`/api/projects/${projectId}/dashboard`),
   drawings: (projectId: number) => req<Drawing[]>(`/api/projects/${projectId}/drawings`),
-  drawingFileUrl: (drawingId: number) => `${BASE}/api/drawings/${drawingId}/file`,
+  drawingFileUrl: (drawingId: number) =>
+    STATIC_DEMO ? demoAsset(`demo/drawings/${drawingId}/file.pdf`) : `${BASE}/api/drawings/${drawingId}/file`,
   drawingPages: (drawingId: number) =>
     req<Array<{ page_number: number; width: number; height: number }>>(`/api/drawings/${drawingId}/pages`),
-  pageRenderUrl: (drawingId: number, page: number) => `${BASE}/api/drawings/${drawingId}/pages/${page}/render`,
+  pageRenderUrl: (drawingId: number, page: number) =>
+    STATIC_DEMO ? demoAsset(`demo/drawings/${drawingId}/page-${page}.png`) : `${BASE}/api/drawings/${drawingId}/pages/${page}/render`,
   extractions: (drawingId: number) => req<Extraction[]>(`/api/drawings/${drawingId}/extractions`),
   correctExtraction: (id: number, payload: { tag?: string; description?: string; actor?: string }) =>
     req<Extraction>(`/api/extractions/${id}`, { method: "PATCH", body: JSON.stringify(payload) }),

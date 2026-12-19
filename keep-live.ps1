@@ -281,16 +281,19 @@ function Update-LiveFiles([string]$url, [string]$kind) {
     $tunnelName = "Cloudflare"
     if ($kind -eq "serveo") { $tunnelName = "Serveo" }
     $stamp = Get-Date -Format "yyyy-MM-dd HH:mm"
+    $pages = "https://kongu11345-design.github.io/planttwin-enterprise"
     $readme = Join-Path $Root "README.md"
     if (Test-Path $readme) {
         $text = Get-Content $readme -Raw -Encoding UTF8
         $block = @"
 $MarkerStart
-**Open the running prototype:** <$url/$suffix>
+**Permanent live demo (opens independently, no tunnel required):** <$pages/>
 
-Quick links: [Dashboard]($url/dashboard$suffix) | [3D Simulator]($url/simulator$suffix) | [3D Plant]($url/plant$suffix) | [Sensor health]($url/sensor-health$suffix) | [Settings]($url/settings$suffix) | [API docs]($url/docs$suffix)
+**Full live backend via the current tunnel:** <$url/$suffix>
 
-*Live tunnel from the operator's workstation, verified $stamp; a watchdog (`keep-live.ps1`) restarts the API, web preview and tunnel if any of them stop, and rewrites this block when the tunnel URL changes. The free $tunnelName quick-tunnel hostname rotates on restart; if the link is stale, open the repo README.*
+Quick links: [Dashboard]($pages/dashboard) | [3D Simulator]($pages/simulator) | [3D Plant]($pages/plant) | [Sensor health]($pages/sensor-health) | [Settings]($pages/settings) | [Live backend dashboard]($url/dashboard$suffix) | [API docs]($url/docs$suffix)
+
+*The GitHub Pages demo is a static build with a browser-side 1 Hz telemetry engine and bundled API fixtures: it opens and keeps ticking on its own, and connects to the live FastAPI backend automatically whenever the tunnel below is reachable. The $tunnelName quick tunnel runs the full FastAPI + SQLite stack from the operator's workstation, verified $stamp; a watchdog (`keep-live.ps1`) restarts the API, web preview and tunnel if any of them stop, and rewrites this block + `gh-pages` `api-base.json` when the tunnel URL changes. The free $tunnelName quick-tunnel hostname rotates on restart; if the tunnel link is stale, use the permanent demo or open the repo README.*
 $MarkerEnd
 "@
         $block = $block -replace "`r`n", "`n"
@@ -304,35 +307,44 @@ $MarkerEnd
     }
     $serveoNote = ""
     if ($kind -eq "serveo") {
-        $serveoNote = "- The Serveo free tunnel shows a browser warning page unless the bypass cookie is set. Every link above carries ?serveo-skip-browser-warning=true, which sets the cookie and redirects to the clean page. If you land on Serveo Browser Warning, click Continue to Site.`n"
+        $serveoNote = "- The Serveo free tunnel shows a browser warning page unless the bypass cookie is set. Every tunnel link above carries ?serveo-skip-browser-warning=true, which sets the cookie and redirects to the clean page. If you land on Serveo Browser Warning, click Continue to Site.`n"
     }
     $md = @"
 # Live prototype
 
-**Open the running prototype:** <$url/$suffix>
+**Permanent live demo (GitHub Pages, opens independently, no tunnel required):** <$pages/>
 
-| page | link |
-| --- | --- |
-| Dashboard | <$url/dashboard$suffix> |
-| 3D Process Simulator | <$url/simulator$suffix> |
-| 3D Plant (material replicas) | <$url/plant$suffix> |
-| Sensor health audit | <$url/sensor-health$suffix> |
-| Settings (accent colour) | <$url/settings$suffix> |
-| Landing page | <$url/landing$suffix> |
-| API docs (Swagger) | <$url/docs$suffix> |
+**Full live backend via the current tunnel:** <$url/$suffix>
 
-Public via a $tunnelName quick tunnel from the operator's machine, last verified $stamp. A resident
-watchdog (``keep-live.ps1``) restarts the API, the web preview and the tunnel if any of them
-stop, and rewrites this file + the README block when the tunnel URL changes. The URL rotates
-when the tunnel restarts - check the README for the current one.
+| page | permanent demo | live backend (current tunnel) |
+| --- | --- | --- |
+| Dashboard | <$pages/dashboard> | <$url/dashboard$suffix> |
+| 3D Process Simulator | <$pages/simulator> | <$url/simulator$suffix> |
+| 3D Plant (material replicas) | <$pages/plant> | <$url/plant$suffix> |
+| Sensor health audit | <$pages/sensor-health> | <$url/sensor-health$suffix> |
+| Settings (accent colour) | <$pages/settings> | <$url/settings$suffix> |
+| Landing page | <$pages/landing> | <$url/landing$suffix> |
+| API docs (Swagger) | - | <$url/docs$suffix> |
+
+The GitHub Pages demo is a static build with a browser-side 1 Hz telemetry engine and bundled
+API fixtures. It opens and keeps ticking with no backend attached, and connects to the live
+FastAPI backend automatically whenever the tunnel below is reachable (it reads the current
+tunnel URL from `gh-pages` `api-base.json`, which the watchdog updates on every rotation).
+
+The full live backend is public via a $tunnelName quick tunnel from the operator's machine, last
+verified $stamp. A resident watchdog (``keep-live.ps1``) restarts the API, the web preview and
+the tunnel if any of them stop, and rewrites this file + the README block + ``gh-pages``
+``api-base.json`` when the tunnel URL changes. The URL rotates when the tunnel restarts - check
+the README for the current one.
 
 Notes:
 
 $serveoNote- The tunnel routes to the Vite preview server on port 4173, which proxies ``/api/*`` to the
   FastAPI process on port 8000 (``preview.proxy`` in ``apps/web/vite.config.ts``), so the UI
   and the API share one origin.
-- This is a tunnel from the operator's machine, not a hosting deployment. Run
-  ``share-public.ps1`` to issue a fresh URL, or deploy the ``Dockerfile`` for permanent hosting.
+- The permanent demo is served from the ``gh-pages`` branch of
+  ``kongu11345-design/planttwin-enterprise``, built with ``npm run build:static`` in
+  ``apps/web`` (base ``/planttwin-enterprise/``, deep links via ``404.html``).
 - Everything in the app is simulated data seeded on first start; do not enter real secrets on
   the public demo instance.
 "@
@@ -340,10 +352,39 @@ $serveoNote- The tunnel routes to the Vite preview server on port 4173, which pr
     Set-Content -Path (Join-Path $Root "LIVE_DEMO.md") -Value $md -Encoding UTF8
 }
 
+function Update-PagesApiBase([string]$url) {
+    # Keep the gh-pages static demo pointed at the current tunnel backend so it
+    # uses the real FastAPI stack whenever the tunnel is reachable and falls
+    # back to its in-browser engine when it is not.
+    try {
+        $cfg = $null
+        if (Test-Path $ConfigFile) { try { $cfg = Get-Content $ConfigFile -Raw | ConvertFrom-Json } catch { } }
+        $token = $null
+        if ($cfg -and $cfg.githubToken) { $token = [string]$cfg.githubToken }
+        if (-not $token -and $env:GITHUB_TOKEN) { $token = $env:GITHUB_TOKEN }
+        if (-not $token) { return }
+        $headers = @{ Authorization = "Bearer $token"; "User-Agent" = "planttwin-keep-live"; Accept = "application/vnd.github+json" }
+        $apiBase = "https://api.github.com/repos/kongu11345-design/planttwin-enterprise/contents/api-base.json"
+        $sha = $null
+        try { $cur = Invoke-RestMethod -Uri "${apiBase}?ref=gh-pages" -Headers $headers -TimeoutSec 20; $sha = $cur.sha } catch { }
+        $json = @{ url = $url } | ConvertTo-Json -Compress
+        $body = @{
+            message = "chore: point demo backend at current tunnel $url"
+            content = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($json + "`n"))
+            branch  = "gh-pages"
+        }
+        if ($sha) { $body.sha = $sha }
+        $payload = $body | ConvertTo-Json -Depth 4
+        Invoke-RestMethod -Uri $apiBase -Method Put -Headers $headers -ContentType "application/json" -Body $payload -TimeoutSec 25 | Out-Null
+        Log "updated gh-pages api-base.json -> $url"
+    } catch { Log "api-base update failed: $($_.Exception.Message)" }
+}
+
 function Publish-Url([string]$url, [string]$kind) {
     try {
         Update-LiveFiles $url $kind
     } catch { Log "update files failed: $($_.Exception.Message)"; return }
+    try { Update-PagesApiBase $url } catch { Log "pages api-base update failed: $($_.Exception.Message)" }
     $cfg = $null
     if (Test-Path $ConfigFile) { try { $cfg = Get-Content $ConfigFile -Raw | ConvertFrom-Json } catch { } }
     $token = $null

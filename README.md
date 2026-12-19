@@ -22,30 +22,48 @@ black/light industrial theme system.
 ## Live prototype
 
 <!-- LIVE-URL:START -->
-**Open the running prototype:** <https://disks-minimize-scope-argument.trycloudflare.com/>
+**Permanent live demo (opens independently, no tunnel required):** <https://kongu11345-design.github.io/planttwin-enterprise/>
 
-Quick links: [Dashboard](https://disks-minimize-scope-argument.trycloudflare.com/dashboard) | [3D Simulator](https://disks-minimize-scope-argument.trycloudflare.com/simulator) | [3D Plant](https://disks-minimize-scope-argument.trycloudflare.com/plant) | [Sensor health](https://disks-minimize-scope-argument.trycloudflare.com/sensor-health) | [Settings](https://disks-minimize-scope-argument.trycloudflare.com/settings) | [API docs](https://disks-minimize-scope-argument.trycloudflare.com/docs)
+**Full live backend via the current tunnel:** <https://disks-minimize-scope-argument.trycloudflare.com/>
 
-*Live tunnel from the operator's workstation, verified 2026-12-19 06:17; a watchdog (keep-live.ps1) restarts the API, web preview and tunnel if any of them stop, and rewrites this block when the tunnel URL changes. The free Cloudflare quick-tunnel hostname rotates on restart; if the link is stale, open the repo README.*
+Quick links: [Dashboard](https://kongu11345-design.github.io/planttwin-enterprise/dashboard) | [3D Simulator](https://kongu11345-design.github.io/planttwin-enterprise/simulator) | [3D Plant](https://kongu11345-design.github.io/planttwin-enterprise/plant) | [Sensor health](https://kongu11345-design.github.io/planttwin-enterprise/sensor-health) | [Settings](https://kongu11345-design.github.io/planttwin-enterprise/settings) | [Live backend dashboard](https://disks-minimize-scope-argument.trycloudflare.com/dashboard) | [API docs](https://disks-minimize-scope-argument.trycloudflare.com/docs)
+
+*The GitHub Pages demo is a static build with a browser-side 1 Hz telemetry engine and bundled API fixtures: it opens and keeps ticking on its own, and connects to the live FastAPI backend automatically whenever the tunnel below is reachable. The Cloudflare quick tunnel runs the full FastAPI + SQLite stack from the operator's workstation, verified 2026-12-19 06:30; a watchdog (`keep-live.ps1`) restarts the API, web preview and tunnel if any of them stop, and rewrites this block + `gh-pages` `api-base.json` when the tunnel URL changes. The free Cloudflare quick-tunnel hostname rotates on restart; if the tunnel link is stale, use the permanent demo or open the repo README.*
 <!-- LIVE-URL:END -->
 
-That URL is the **full application** — React frontend + FastAPI backend + seeded SQLite
-database — published through a tunnel from the operator's workstation. Verified through the
-public hostname with headless Chrome: `/` redirects to `/dashboard`, `/sensor-health` shows the
-simulated audit (PT-101, PT-102, LT-102 flagged), `/simulator` renders the WebGL canvas,
-15 API calls answered with 0 errors and 0 console errors.
+The **permanent demo** is a static GitHub Pages build of the full React SPA (28 routes) served
+from the `gh-pages` branch. Live values live in the 1 Hz strip on the dashboard and header and on
+the sensor-health, PLC and simulator pages: a browser-side port of the API's deterministic
+telemetry generator advances every reading once per second from a captured plant snapshot, and
+every other API call is answered from captured fixtures with in-memory mutation handlers. When
+`gh-pages` `api-base.json` points at a reachable tunnel, the same demo forwards `/api/*` to the
+real FastAPI backend and falls back to the in-browser engine if it disappears. Built with
+`npm run build:static` in `apps/web` and published with `python scripts/publish_gh_pages.py`.
 
-- **How it works:** one tunnel points at the Vite preview server on port 4173, which proxies
-  `/api/*` to FastAPI on 8000 (`preview.proxy` in `apps/web/vite.config.ts`), so the UI and the
-  API share one origin. The free Serveo tunnel shows a click-through warning page to browsers;
-  the `?serveo-skip-browser-warning=true` parameter sets the bypass cookie and redirects to the
-  clean URL. If you ever land on **Serveo Browser Warning**, press **Continue to Site**.
-- **What it is not:** a hosting deployment. The tunnel is alive only while the operator's
-  machine and the tunnel process stay up, and a free tunnel URL changes when it restarts.
-  Re-run `share-public.ps1` (under *Run the prototype*) to open a fresh tunnel, verify it,
-  rewrite this section and push.
-- **Permanent hosting:** deploy the `Dockerfile` / `docker-compose.yml` image to any container
-  host — the app needs no external service and no API key.
+The **tunnel URL** is the **full application** — React frontend + FastAPI backend + seeded SQLite
+database — running on the operator's workstation. Verified through the public hostname with
+headless Chrome: `/` redirects to `/dashboard`, `/sensor-health` shows the simulated audit
+(PT-101, PT-102, LT-102 flagged), `/simulator` renders the WebGL canvas, 15 API calls answered
+with 0 errors and 0 console errors.
+
+- **How the permanent demo works:** `apps/web` builds with `--mode staticdemo` (`base`
+  `/planttwin-enterprise/`, `404.html` for deep links). `src/demo/staticDemo.ts` installs a
+  `window.fetch` interceptor before React renders: `GET /api/projects/1/twin/live` is generated at
+  1 Hz from the captured scan using the same per-tag noise/jitter as `apps/api/app/twin/live.py`;
+  all other GETs, mutable lists and the simulator endpoints are served from the bundled fixtures
+  in `public/demo/` (captured by `scripts/capture_demo_fixtures.py`) with in-browser state.
+- **How the tunnel works:** one tunnel points at the Vite preview server on port 4173, which
+  proxies `/api/*` to FastAPI on 8000 (`preview.proxy` in `apps/web/vite.config.ts`), so the UI
+  and the API share one origin. The free Serveo tunnel shows a click-through warning page to
+  browsers; the `?serveo-skip-browser-warning=true` parameter sets the bypass cookie and
+  redirects to the clean URL. If you ever land on **Serveo Browser Warning**, press
+  **Continue to Site**.
+- **What the tunnel is not:** a hosting deployment. The tunnel is alive only while the operator's
+  machine and the tunnel process stay up, and a free tunnel URL changes when it restarts. The
+  permanent Pages demo is independent of it; re-run `share-public.ps1` (under *Run the
+  prototype*) to open a fresh tunnel, verify it, rewrite this section and push.
+- **Permanent full-stack hosting:** deploy the `Dockerfile` / `docker-compose.yml` image to any
+  container host — the app needs no external service and no API key.
 
 ---
 
