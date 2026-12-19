@@ -54,6 +54,10 @@ with 0 errors and 0 console errors.
   1 Hz from the captured scan using the same per-tag noise/jitter as `apps/api/app/twin/live.py`;
   all other GETs, mutable lists and the simulator endpoints are served from the bundled fixtures
   in `public/demo/` (captured by `scripts/capture_demo_fixtures.py`) with in-browser state.
+  When a backend is attached, each `/twin/live` poll is forwarded with a 700 ms deadline so the
+  display keeps its 1 s cadence (a slow poll falls back to the in-tab engine for that tick); other
+  calls get 2 s. Two consecutive misses open a circuit — 45 s for live polls (so a recovered
+  backend re-attaches without a reload), 5 min for everything else.
 - **How the tunnel works:** one tunnel points at the Vite preview server on port 4173, which
   proxies `/api/*` to FastAPI on 8000 (`preview.proxy` in `apps/web/vite.config.ts`), so the UI
   and the API share one origin. The free Serveo tunnel shows a click-through warning page to

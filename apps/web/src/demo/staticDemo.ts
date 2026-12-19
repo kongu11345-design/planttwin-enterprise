@@ -52,6 +52,17 @@ let baseActuators: Json = {};
 
 let backendUrl: string | null = null;
 let backendDownUntil = 0;
+// Consecutive failed forwards since the last good backend answer. A single
+// slow reply on the quick tunnel is not a dead backend, so the circuit opens
+// only on the second miss in a row.
+let forwardFails = 0;
+
+const FORWARD_TIMEOUT_MS = 2000;
+// /twin/live must come back inside the 1 s poll budget, otherwise the local
+// engine answers that tick so the displayed cadence never sags.
+const LIVE_FORWARD_TIMEOUT_MS = 700;
+const BACKOFF_MS = 300_000;
+const LIVE_BACKOFF_MS = 45_000;
 
 class HttpError extends Error {
   status: number;
@@ -965,23 +976,39 @@ const demoFetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<
   // Prefer the attached backend when one is reachable; fall back to the
   // in-browser engine if it is down or does not know the route.
   if (backendUrl && Date.now() >= backendDownUntil) {
+    const liveGet = method === "GET" && /\/twin\/live(?:\?|$)/.test(url.pathname + url.search);
+    const limit = liveGet ? LIVE_FORWARD_TIMEOUT_MS : FORWARD_TIMEOUT_MS;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let missed = false;
     try {
       const ctrl = new AbortController();
-      timer = setTimeout(() => ctrl.abort(), 3000);
+      timer = setTimeout(() => ctrl.abort(), limit);
       const res = await nativeFetch(`${backendUrl}${url.pathname}${url.search}`, { ...init, signal: ctrl.signal });
       clearTimeout(timer);
-      if (res.ok) return res;
-      // 400/401/403/409/422 are genuine backend answers; pass them through.
-      if (res.status >= 400 && res.status < 500 && res.status !== 404 && res.status !== 408 && res.status !== 429) {
+      if (res.ok) {
+        forwardFails = 0;
         return res;
       }
+      // 400/401/403/409/422 are genuine backend answers; pass them through.
+      if (res.status >= 400 && res.status < 500 && res.status !== 404 && res.status !== 408 && res.status !== 429) {
+        forwardFails = 0;
+        return res;
+      }
+      missed = true;
     } catch {
       if (timer) clearTimeout(timer);
+      missed = true;
     }
-    // Back off for 5 minutes so a dead tunnel costs at most one short stall
-    // while the in-tab engine keeps every other scan on the 1 Hz cadence.
-    backendDownUntil = Date.now() + 300_000;
+    if (missed) {
+      forwardFails += 1;
+      if (forwardFails >= 2) {
+        // Two misses in a row: open the circuit so a dead or wedged tunnel
+        // costs nothing further. Live polls retry after 45 s (so a recovered
+        // backend re-attaches without a reload); everything else after 5 min.
+        backendDownUntil = Date.now() + (liveGet ? LIVE_BACKOFF_MS : BACKOFF_MS);
+        forwardFails = 0;
+      }
+    }
   }
 
   return handleLocal(method, url, init);
