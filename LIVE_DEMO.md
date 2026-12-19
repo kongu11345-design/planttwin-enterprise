@@ -2,28 +2,28 @@
 
 **Permanent live demo (GitHub Pages, opens independently, no tunnel required):** <https://kongu11345-design.github.io/planttwin-enterprise/>
 
-**Full live backend via the current tunnel:** <https://disks-minimize-scope-argument.trycloudflare.com/>
+**Full live backend via the current tunnel:** <https://travelling-instructors-moses-revenue.trycloudflare.com/>
 
 | page | permanent demo | live backend (current tunnel) |
 | --- | --- | --- |
-| Dashboard | <https://kongu11345-design.github.io/planttwin-enterprise/dashboard> | <https://disks-minimize-scope-argument.trycloudflare.com/dashboard> |
-| 3D Process Simulator | <https://kongu11345-design.github.io/planttwin-enterprise/simulator> | <https://disks-minimize-scope-argument.trycloudflare.com/simulator> |
-| 3D Plant (material replicas) | <https://kongu11345-design.github.io/planttwin-enterprise/plant> | <https://disks-minimize-scope-argument.trycloudflare.com/plant> |
-| Sensor health audit | <https://kongu11345-design.github.io/planttwin-enterprise/sensor-health> | <https://disks-minimize-scope-argument.trycloudflare.com/sensor-health> |
-| Settings (accent colour) | <https://kongu11345-design.github.io/planttwin-enterprise/settings> | <https://disks-minimize-scope-argument.trycloudflare.com/settings> |
-| Landing page | <https://kongu11345-design.github.io/planttwin-enterprise/landing> | <https://disks-minimize-scope-argument.trycloudflare.com/landing> |
-| API docs (Swagger) | - | <https://disks-minimize-scope-argument.trycloudflare.com/docs> |
+| Dashboard | <https://kongu11345-design.github.io/planttwin-enterprise/dashboard> | <https://travelling-instructors-moses-revenue.trycloudflare.com/dashboard> |
+| 3D Process Simulator | <https://kongu11345-design.github.io/planttwin-enterprise/simulator> | <https://travelling-instructors-moses-revenue.trycloudflare.com/simulator> |
+| 3D Plant (material replicas) | <https://kongu11345-design.github.io/planttwin-enterprise/plant> | <https://travelling-instructors-moses-revenue.trycloudflare.com/plant> |
+| Sensor health audit | <https://kongu11345-design.github.io/planttwin-enterprise/sensor-health> | <https://travelling-instructors-moses-revenue.trycloudflare.com/sensor-health> |
+| Settings (accent colour) | <https://kongu11345-design.github.io/planttwin-enterprise/settings> | <https://travelling-instructors-moses-revenue.trycloudflare.com/settings> |
+| Landing page | <https://kongu11345-design.github.io/planttwin-enterprise/landing> | <https://travelling-instructors-moses-revenue.trycloudflare.com/landing> |
+| API docs (Swagger) | - | <https://travelling-instructors-moses-revenue.trycloudflare.com/docs> |
 
 The GitHub Pages demo is a static build with a browser-side 1 Hz telemetry engine and bundled
 API fixtures. It opens and keeps ticking with no backend attached, and connects to the live
 FastAPI backend automatically whenever the tunnel below is reachable (it reads the current
-tunnel URL from `gh-pages` `api-base.json`, which the watchdog updates on every rotation).
+tunnel URL from gh-pages pi-base.json, which the watchdog updates on every rotation).
 
 The full live backend is public via a Cloudflare quick tunnel from the operator's machine, last
-verified 2026-12-19 06:30. A resident watchdog (`keep-live.ps1`) restarts the API, the web
-preview and the tunnel if any of them stop, and rewrites this file + the README block +
-`gh-pages` `api-base.json` when the tunnel URL changes. The URL rotates when the tunnel
-restarts - check the README for the current one.
+verified 2026-12-19 15:35. A resident watchdog (`keep-live.ps1`) restarts the API, the web preview and
+the tunnel if any of them stop, and rewrites this file + the README block + `gh-pages`
+`api-base.json` when the tunnel URL changes. The URL rotates when the tunnel restarts - check
+the README for the current one.
 
 Notes:
 
