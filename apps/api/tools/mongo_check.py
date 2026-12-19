@@ -161,8 +161,9 @@ def main() -> int:
         low = (name + " " + message).lower()
         if "auth" in low or "credential" in low:
             print("Hint: check the database username/password. URL-encode special characters with urllib.parse.quote_plus.")
-        elif "serverselectiontimeout" in low or "timeout" in low or "dns" in low or "srv" in low:
-            print("Hint: Atlas Network Access IP allow-list, cluster paused/resuming, or DNS/SRV blocked on this network.")
+        elif "serverselectiontimeout" in low or "timeout" in low or "dns" in low or "srv" in low or "connection" in low:
+            print("Hint: local MongoDB - is the service running? Get-Service MongoDB; Test-NetConnection 127.0.0.1 -Port 27017")
+            print("      Atlas - Network Access IP allow-list, cluster paused/resuming, or DNS/SRV blocked on this network.")
         elif "tls" in low or "ssl" in low:
             print("Hint: mongodb+srv uses TLS by default; check the system clock and corporate TLS proxy.")
         return 4

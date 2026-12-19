@@ -64,8 +64,9 @@ def live(project_id: int):
     """One 1 s scan of every instrument: value, unit, mA, raw count, alarm state.
 
     When the optional MongoDB sidecar is enabled (MONGODB_TELEMETRY_ENABLED),
-    the scan is mirrored into ``live_scans`` best-effort — an Atlas hiccup can
-    never slow down or fail this 1 Hz endpoint.
+    the scan is mirrored into ``live_scans`` best-effort — a Mongo error is
+    logged and swallowed, never raised into this endpoint (the write is bounded
+    by the PyMongo 3-5 s timeouts).
     """
     snap = live_mod.read_live(project_id)
     if mongo.telemetry_enabled():

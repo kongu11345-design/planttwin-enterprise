@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import logging
 import threading
+import time
 from datetime import datetime, timezone
 from typing import Any
 
@@ -31,6 +32,8 @@ log = logging.getLogger("planttwin.mongo")
 
 _LOCK = threading.Lock()
 _CLIENT: Any = None
+_INDEX_LOCK = threading.Lock()
+_INDEX_STATE: dict[str, Any] = {"done": False, "next_try": 0.0}
 
 
 def _uri() -> str:
@@ -144,6 +147,23 @@ def ensure_indexes(client: Any | None = None) -> bool:
         return False
 
 
+def _ensure_indexes_once(client: Any | None = None) -> None:
+    """Create the sidecar indexes before the first write, once per process.
+
+    A failed attempt (cluster unreachable) is retried at most every 5 minutes
+    so the 1 Hz path never pays an index round-trip on every scan. Never raises.
+    """
+    if _INDEX_STATE["done"]:
+        return
+    with _INDEX_LOCK:
+        if _INDEX_STATE["done"] or time.monotonic() < _INDEX_STATE["next_try"]:
+            return
+        if ensure_indexes(client):
+            _INDEX_STATE["done"] = True
+        else:
+            _INDEX_STATE["next_try"] = time.monotonic() + 300.0
+
+
 def record_live_scan(project_id: int, scan: dict[str, Any],
                      client: Any | None = None) -> bool:
     """Best-effort mirror of one 1 Hz scan into ``live_scans``. Never raises."""
@@ -153,6 +173,7 @@ def record_live_scan(project_id: int, scan: dict[str, Any],
     if db is None:
         return False
     try:
+        _ensure_indexes_once(client)
         doc = dict(scan)
         doc["project_id"] = int(project_id)
         doc["stored_at"] = datetime.now(timezone.utc)
@@ -178,6 +199,7 @@ def record_simulation_run(project_id: int, run: dict[str, Any],
     if db is None:
         return False
     try:
+        _ensure_indexes_once(client)
         doc = dict(run)
         run_id = str(doc.get("run_id") or "")
         if not run_id:

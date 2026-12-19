@@ -72,10 +72,73 @@ The cluster takes 1–3 minutes to provision. Its hostname looks like
    & "C:\Python315\python.exe" -c "from urllib.parse import quote_plus; print(quote_plus('YOUR_PASSWORD'))"
    ```
 
+## 4b. Local MongoDB on this workstation (`mongodb://localhost:27017/`)
+
+Use this instead of sections 1–4 when MongoDB runs on the same machine as the
+API. No Atlas account and no credentials are needed for a default local install.
+
+1. Start a local MongoDB server on port 27017. On this Windows box (checked
+   2026-12-19: no `mongod`, no Docker installed, `winget` and `choco` present):
+
+   ```powershell
+   winget install --id MongoDB.Server --accept-source-agreements --accept-package-agreements
+   # or, with Chocolatey in an elevated shell:
+   choco install mongodb -y
+   ```
+
+   The MongoDB Community MSI installs a Windows service named `MongoDB`
+   listening on `127.0.0.1:27017`. Check it with:
+
+   ```powershell
+   Get-Service MongoDB
+   Test-NetConnection 127.0.0.1 -Port 27017
+   ```
+
+   If you prefer Docker on another machine:
+   `docker run -d --name planttwin-mongo -p 127.0.0.1:27017:27017 -v planttwin-mongo:/data/db mongo:7`
+
+2. Point the API at it in `apps/api/.env` (see section 5):
+
+   ```dotenv
+   MONGODB_URI=mongodb://127.0.0.1:27017/planttwin
+   MONGODB_DB=planttwin
+   MONGODB_TELEMETRY_ENABLED=false
+   MONGODB_TTL_SECONDS=604800
+   ```
+
+   Use `127.0.0.1`, not `localhost`: on Windows `localhost` can resolve to IPv6
+   `::1` first while mongod's default `net.bindIp` is `127.0.0.1` only, which
+   shows up as a connection timeout. `mongodb://localhost:27017/` also works
+   once `mongod` is running and reachable; `MONGODB_DB` selects the database.
+
+3. If local auth is enabled (`security.authorization: enabled`), create a user
+   in the `admin` database with `readWrite` on `planttwin`, then use:
+
+   ```dotenv
+   MONGODB_URI=mongodb://planttwin_app:PASSWORD@127.0.0.1:27017/planttwin?authSource=admin
+   ```
+
+4. Install the driver (already installed in this workspace's Python 3.15 on
+   2026-12-19: `pymongo 4.20.3`, `dnspython 2.9.2`), run the check, restart the
+   API and confirm `/api/health`:
+
+   ```powershell
+   cd C:\Users\rikas\OpenCode-Test\planttwin\apps\api
+   & "C:\Python315\python.exe" -m pip install -r requirements-mongo.txt
+   & "C:\Python315\python.exe" tools\mongo_check.py --write-test
+   ```
+
+   Exit 0 means the connection and the write canary succeeded. Exit 4 with
+   `ServerSelectionTimeoutError` means the service is not running yet — start
+   it with `Start-Service MongoDB` (elevated shell) and retry. Then set
+   `MONGODB_TELEMETRY_ENABLED=true` if you want every 1 Hz scan mirrored.
+
 ## 5. Configure the API
 
-Edit `apps/api/.env` (create it from `apps/api/.env.example` if missing — it
-is git-ignored; never commit real credentials):
+Edit `apps/api/.env` (copy the repo's `planttwin/.env.example` to
+`apps/api/.env` if missing — it is git-ignored; never commit real credentials).
+The API process runs with `apps/api` as its working directory, so that is
+where `config.py` looks for `.env`:
 
 ```dotenv
 # Primary store stays SQLAlchemy; this is the optional Mongo sidecar.
@@ -163,7 +226,9 @@ cluster cannot slow down or fail the health probe.
 - Every function catches its own errors and logs one warning — a Mongo outage
   never raises into a request.
 - `ensure_indexes()` creates `live_scans(project_id, ts)` plus a TTL index on
-  `stored_at`, and a unique `simulation_runs(project_id, run_id)` index.
+  `stored_at`, and a unique `simulation_runs(project_id, run_id)` index. It is
+  invoked automatically before the first write of the process (a failed
+  attempt backs off 5 minutes), so you do not need to call it by hand.
 - `record_live_scan(project_id, scan)` mirrors one 1 Hz scan when
   `MONGODB_TELEMETRY_ENABLED=true`; the live endpoint calls it best-effort.
 - `record_simulation_run(project_id, run)` upserts a `simulation_runs` document

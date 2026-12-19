@@ -124,11 +124,15 @@ def test_mongo_record_simulation_run_upserts_by_run_id():
     calls = []
 
     class Coll:
+        def create_index(self, *args, **kwargs):
+            return "ok"
+
         def update_one(self, flt, upd, upsert=False):
             calls.append((flt, upd, upsert))
 
     class DB:
         simulation_runs = Coll()
+        live_scans = Coll()
 
     class FakeClient:
         def __getitem__(self, name):
@@ -162,8 +166,15 @@ def test_topology_live_run_lookup():
         registry.forget(plant.run.run_id)
 
 
-def test_mongo_sidecar_off_by_default():
+def test_mongo_sidecar_off_by_default(monkeypatch):
+    # A local apps/api/.env may legitimately configure MONGODB_URI; the
+    # "off by default" contract is about blank config, so blank it here.
     from app import mongo
+    from app.config import get_settings
+
+    settings = get_settings()
+    monkeypatch.setattr(settings, "mongodb_uri", "")
+    monkeypatch.setattr(settings, "mongodb_telemetry_enabled", False)
 
     state = mongo.status()
     assert state["state"] == "not_configured"
