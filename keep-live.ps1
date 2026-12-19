@@ -480,12 +480,31 @@ try {
 } catch { Log "keep-awake helper failed to load: $($_.Exception.Message)" }
 
 $tunnelFails = 0
+$apiFails = 0
+$webFails = 0
 
 while ($true) {
     try {
         try { if ("PtkKeepAwake" -as [type]) { [void][PtkKeepAwake]::SetThreadExecutionState(0x80000001) } } catch { }
-        if (-not (Test-Health "http://127.0.0.1:$ApiPort/api/health")) { Start-Api | Out-Null }
-        if (-not (Test-Web)) { Start-Web | Out-Null }
+        # A single slow probe must not kill a healthy process: the API can be
+        # busy for a few seconds under load (report build, Atlas spike, several
+        # tabs polling). Require 3 consecutive local failures (~30-45 s) before
+        # restarting; one success resets the count. Before this, one 6 s probe
+        # miss killed a serving API and the tunnel showed a 502 for ~1 min.
+        if (Test-Health "http://127.0.0.1:$ApiPort/api/health") {
+            $apiFails = 0
+        } else {
+            $apiFails++
+            Log "API health check failed ($apiFails/3)"
+            if ($apiFails -ge 3) { Start-Api | Out-Null; $apiFails = 0 }
+        }
+        if (Test-Web) {
+            $webFails = 0
+        } else {
+            $webFails++
+            Log "web preview health check failed ($webFails/3)"
+            if ($webFails -ge 3) { Start-Web | Out-Null; $webFails = 0 }
+        }
         if ((Test-Path $Mongod) -and -not (Test-Mongo)) { Start-Mongo | Out-Null }
 
         # Tunnel health. The free tunnel drops to ~15 KB/s while a browser downloads the

@@ -1,6 +1,8 @@
 """Twin API: instruments, virtual PLC, loop lab, commissioning, calibration."""
 from __future__ import annotations
 
+import queue
+import threading
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -59,18 +61,54 @@ def instruments(project_id: int):
             "variables": {k: len(v) for k, v in BY_VARIABLE.items()}}
 
 
+# --- Mongo telemetry writer -------------------------------------------------
+# /twin/live is polled at 1 Hz by every open tab and by the Pages demo. A
+# synchronous Atlas insert can block for the PyMongo timeout (3-5 s) when the
+# cluster has a latency spike; doing that on the request thread tied up the
+# worker pool, delayed /api/health past the keep-live watchdog's 6 s probe and
+# got the API killed. Archive scans on one daemon writer instead: the response
+# returns immediately and a backlog is dropped rather than queued forever.
+_MONGO_QUEUE: "queue.Queue[tuple[int, dict]]" = queue.Queue(maxsize=32)
+_MONGO_WRITER_LOCK = threading.Lock()
+_MONGO_WRITER_STARTED = False
+
+
+def _mongo_writer() -> None:
+    while True:
+        project_id, snap = _MONGO_QUEUE.get()
+        try:
+            mongo.record_live_scan(project_id, snap)
+        except Exception:  # record_live_scan never raises; belt and braces
+            pass
+        finally:
+            _MONGO_QUEUE.task_done()
+
+
+def _start_mongo_writer() -> None:
+    global _MONGO_WRITER_STARTED
+    with _MONGO_WRITER_LOCK:
+        if _MONGO_WRITER_STARTED:
+            return
+        threading.Thread(target=_mongo_writer, name="mongo-live-writer", daemon=True).start()
+        _MONGO_WRITER_STARTED = True
+
+
 @router.get("/{project_id}/twin/live")
 def live(project_id: int):
     """One 1 s scan of every instrument: value, unit, mA, raw count, alarm state.
 
     When the optional MongoDB sidecar is enabled (MONGODB_TELEMETRY_ENABLED),
-    the scan is mirrored into ``live_scans`` best-effort — a Mongo error is
-    logged and swallowed, never raised into this endpoint (the write is bounded
-    by the PyMongo 3-5 s timeouts).
+    the scan is mirrored into ``live_scans`` best-effort on a background
+    writer; a Mongo error or latency spike is never raised into this endpoint
+    and never delays the 1 Hz response.
     """
     snap = live_mod.read_live(project_id)
     if mongo.telemetry_enabled():
-        mongo.record_live_scan(project_id, snap)
+        _start_mongo_writer()
+        try:
+            _MONGO_QUEUE.put_nowait((project_id, snap))
+        except queue.Full:
+            pass  # Atlas is behind; the live view must not stall on the archive
     return snap
 
 
