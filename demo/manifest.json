@@ -1,0 +1,76 @@
+{
+  "captured_at": "2026-12-19T02:56:35.931702+00:00",
+  "fixture_count": 400,
+  "fixture_bytes": 1270532,
+  "scenarios": [
+    "normal",
+    "fcv_stuck",
+    "pump_trip",
+    "high_level",
+    "low_level",
+    "pipe_blocked",
+    "pt_drift",
+    "pressure_rise",
+    "tcv_fail",
+    "cooling_loss",
+    "ft_disconnect",
+    "filter_dp_rise",
+    "dosing_low",
+    "lt_stuck",
+    "pump_decay"
+  ],
+  "assets": {
+    "drawing_files": {
+      "1": "demo/drawings/1/file.pdf",
+      "2": "demo/drawings/2/file.pdf",
+      "3": "demo/drawings/3/file.pdf"
+    },
+    "drawing_pages": {
+      "1": {
+        "1": "demo/drawings/1/page-1.png",
+        "2": "demo/drawings/1/page-2.png",
+        "3": "demo/drawings/1/page-3.png",
+        "4": "demo/drawings/1/page-4.png"
+      },
+      "2": {
+        "1": "demo/drawings/2/page-1.png",
+        "2": "demo/drawings/2/page-2.png",
+        "3": "demo/drawings/2/page-3.png"
+      },
+      "3": {
+        "1": "demo/drawings/3/page-1.png"
+      }
+    },
+    "reports": {
+      "pdf": {
+        "filename": "WTP-001_engineering_package_20261218T153009Z.pdf",
+        "bytes": 8756,
+        "path": "demo/reports/engineering-package.pdf"
+      },
+      "xlsx": {
+        "filename": "WTP-001_engineering_package_20261218T153013Z.xlsx",
+        "bytes": 20449,
+        "path": "demo/reports/engineering-package.xlsx"
+      },
+      "pptx": {
+        "filename": "WTP-001_engineering_package_20261218T153017Z.pptx",
+        "bytes": 43349,
+        "path": "demo/reports/engineering-package.pptx"
+      }
+    }
+  },
+  "skipped": [
+    "/thread/1/AIT-101 (404)",
+    "/thread/1/FI-101 (404)",
+    "/thread/1/FIC-101 (404)",
+    "/thread/1/LCV-101 (404)",
+    "/thread/1/LCV-102 (404)",
+    "/thread/1/LI-101 (404)",
+    "/thread/1/LIC-101 (404)",
+    "/thread/1/LT-101 (404)",
+    "/thread/1/P-103 (404)",
+    "/thread/1/PCV-101 (404)",
+    "/thread/1/PIC-101 (404)",
+    "/thread/1/TT-102 (404)"
+  ]
+}
