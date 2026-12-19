@@ -436,10 +436,15 @@ without a model provider.
 
 **MongoDB (optional sidecar).** The core store stays SQLAlchemy (SQLite by default).
 An optional MongoDB Atlas sidecar can archive 1 Hz live scans and simulation run
-documents; leave `MONGODB_URI` blank to disable it. The step-by-step setup for
-`kongu11345@gmail.com` — Atlas signup, cluster, database user, IP access list, connection
-string, `.env`, optional `pymongo[srv]` install, `tools/mongo_check.py` and the
+documents; leave `MONGODB_URI` blank to disable it. The step-by-step setup — Atlas
+signup, cluster, database user, IP access list, connection string (SRV or legacy
+multi-host), `.env`, optional `pymongo[srv]` install, `tools/mongo_check.py` and the
 `/api/health` `mongodb` field — is in [`docs/mongodb-setup.md`](docs/mongodb-setup.md).
+To read the data in Atlas: **Database → Data Explorer → Cluster0 → `rikash` →
+`live_scans`** (`_healthcheck` is a temporary canary and always shows 0 documents;
+see [section 9b](docs/mongodb-setup.md#9b-viewing-live-data-in-atlas-data-explorer)).
+A Node.js driver wrapper (official `mongodb` package) lives in
+[`apps/mongo-node/`](apps/mongo-node/README.md).
 
 ---
 

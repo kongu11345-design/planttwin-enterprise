@@ -310,6 +310,43 @@ if mongo.telemetry_enabled():
     mongo.record_live_scan(project_id, scan_dict)
 ```
 
+## 9b. Viewing live data in Atlas Data Explorer
+
+1. Atlas → **Database** → **Data Explorer** (left bar).
+2. Expand **Cluster0 → rikash**.
+3. Click **`live_scans`** — that is the telemetry archive. The row directly
+   below, `_healthcheck`, is the connectivity canary used by
+   `tools/mongo_check.py` and `apps/mongo-node/check.mjs`: each run inserts one
+   document, reads it back and deletes it, so `_healthcheck` showing
+   "0 documents" is normal and does not mean data is missing.
+4. `live_scans` shows one row per forwarded `GET /api/projects/{id}/twin/live`
+   scan (`project_id`, `scan`, `ts`, `stored_at`, `scenario_name`,
+   `instruments[34]`, `active_alarms`, ...). Use the refresh icon next to the
+   page-size selector after opening the demo; scans are written only while a
+   live client is polling the backend.
+5. Switch the top-right toggle from JSON tree to table view to read `scan`,
+   `ts` and `stored_at` as columns. TTL index `stored_at_ttl` removes documents
+   after `MONGODB_TTL_SECONDS` (7 days by default).
+
+Other collections: `simulation_runs` (written only when a simulation trace is
+recorded; 0 documents if none were saved yet).
+
+From the CLI, no Atlas UI needed:
+
+```bash
+cd apps/mongo-node
+npm run live          # newest 3 scans + all 34 instrument values
+```
+
+or from Python:
+
+```python
+from app import mongo
+db = mongo.get_database()
+print(db.live_scans.count_documents({}))
+print(db.live_scans.find_one(sort=[("stored_at", -1)]))
+```
+
 ## 10. SQLAlchemy vs Motor/PyMongo
 
 The backend keeps SQLAlchemy (`app/db.py`, `DATABASE_URL`) as its primary store.

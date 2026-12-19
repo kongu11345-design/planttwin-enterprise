@@ -70,3 +70,18 @@ npm run live    # print newest 3 scans and all 34 instrument values from the lat
   `MONGODB_TTL_SECONDS` (604800 s).
 - `simulation_runs` — simulation run snapshots written by the API.
 - `_healthcheck` — transient connectivity canary (deleted after check).
+
+## Viewing live data in Atlas Data Explorer
+
+**Database → Data Explorer → Cluster0 → `rikash` → `live_scans`.**
+
+The row right below, `_healthcheck`, is the canary collection used by
+`npm run check` / `tools/mongo_check.py` (upsert, read back, delete each run),
+so it always shows **0 documents**. That is expected — the telemetry is in
+`live_scans`. Use the refresh icon next to the page-size selector to pull new
+scans, and the JSON/table toggle at the top right to see `scan`, `ts` and
+`stored_at` as columns. Or skip Atlas UI:
+
+```bash
+npm run live   # newest 3 scans + all 34 instrument values
+```
