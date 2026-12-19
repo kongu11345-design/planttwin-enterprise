@@ -79,9 +79,11 @@ def mask_uri(uri: str) -> str:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Check a MongoDB connection for PlantTwin Enterprise.")
-    parser.add_argument("--uri", default=os.environ.get("MONGODB_URI", ""),
+    # Defaults are resolved AFTER _load_dotenv(); evaluating os.environ here would
+    # ignore MONGODB_URI / MONGODB_DB from apps/api/.env.
+    parser.add_argument("--uri", default="",
                         help="MongoDB connection string (default: MONGODB_URI)")
-    parser.add_argument("--db", default=os.environ.get("MONGODB_DB", "planttwin"),
+    parser.add_argument("--db", default="",
                         help="Database name (default: MONGODB_DB or planttwin)")
     parser.add_argument("--write-test", action="store_true",
                         help="insert, read and delete a canary document in _healthcheck")
