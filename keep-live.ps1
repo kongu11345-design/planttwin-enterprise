@@ -5,8 +5,10 @@
 #
 #   1. FastAPI  on 127.0.0.1:8000   (uvicorn app.main:app)
 #   2. Preview  on 127.0.0.1:4173   (vite preview; serves the SPA and proxies /api/* to 8000)
-#   3. Tunnel    serveo.net over ssh -> https://<id>.serveousercontent.com -> 127.0.0.1:4173
+#   3. Tunnel    cloudflare quick tunnel (serveo fallback) -> 127.0.0.1:4173
 #                (verified from the public side: GET <tunnel>/api/health must return status ok)
+#   4. MongoDB   local mongod on 127.0.0.1:27017 when the binary is present under
+#                %LOCALAPPDATA%\planttwin-live\mongodb (Compass + API sidecar)
 #
 # When the tunnel comes up with a new URL, the Live prototype block in README.md and
 # LIVE_DEMO.md is rewritten, committed and pushed to GitHub, so the published links follow
@@ -30,6 +32,10 @@ $Node     = "C:\Program Files\nodejs\node.exe"
 $Ssh      = Join-Path $env:WINDIR "System32\OpenSSH\ssh.exe"
 $SshKey   = Join-Path $env:USERPROFILE ".ssh\planttwin_serveo"
 $Cloudflared = Join-Path $LiveDir "cloudflared.exe"
+$Mongod      = Join-Path $LiveDir "mongodb\mongodb-win32-x86_64-windows-8.0.40\bin\mongod.exe"
+$MongoData   = Join-Path $LiveDir "mongodb-data"
+$MongoLog    = Join-Path $LiveDir "mongod.log"
+$MongoPort   = 27017
 $MarkerStart = "<!-- LIVE-URL:START -->"
 $MarkerEnd   = "<!-- LIVE-URL:END -->"
 
@@ -114,6 +120,34 @@ function Start-Web {
         if (Test-Web) { Log "web preview up pid=$($p.Id)"; return $true }
     }
     Log "web preview did not become healthy"
+    return $false
+}
+
+function Test-Mongo([int]$timeoutMs = 800) {
+    try {
+        $c = New-Object System.Net.Sockets.TcpClient
+        $iar = $c.BeginConnect("127.0.0.1", $MongoPort, $null, $null)
+        $ok = $iar.AsyncWaitHandle.WaitOne($timeoutMs, $false)
+        if ($ok -and $c.Connected) { $c.EndConnect($iar); $c.Close(); return $true }
+        $c.Close()
+        return $false
+    } catch { return $false }
+}
+
+function Start-Mongo {
+    # Local user-mode MongoDB (no admin / no service) used by Compass and the API
+    # sidecar. The API talks to 127.0.0.1:27017 when MONGODB_URI is set in
+    # apps/api/.env; Compass "infra" uses the same address.
+    if (-not (Test-Path $Mongod)) { return $false }
+    New-Item -ItemType Directory -Force -Path $MongoData | Out-Null
+    Log "starting local MongoDB on 127.0.0.1:$MongoPort"
+    $p = Start-Process -FilePath $Mongod -ArgumentList @("--dbpath", $MongoData, "--bind_ip", "127.0.0.1", "--port", "$MongoPort", "--logpath", $MongoLog, "--logappend") -PassThru -WindowStyle Hidden
+    for ($i = 0; $i -lt 20; $i++) {
+        Start-Sleep -Milliseconds 750
+        if ($p.HasExited) { Log "mongod exited early (code $($p.ExitCode)) - see $MongoLog"; return $false }
+        if (Test-Mongo) { Log "MongoDB up pid=$($p.Id)"; return $true }
+    }
+    Log "MongoDB did not open port $MongoPort"
     return $false
 }
 
@@ -411,6 +445,7 @@ while ($true) {
         try { if ("PtkKeepAwake" -as [type]) { [void][PtkKeepAwake]::SetThreadExecutionState(0x80000001) } } catch { }
         if (-not (Test-Health "http://127.0.0.1:$ApiPort/api/health")) { Start-Api | Out-Null }
         if (-not (Test-Web)) { Start-Web | Out-Null }
+        if ((Test-Path $Mongod) -and -not (Test-Mongo)) { Start-Mongo | Out-Null }
 
         # Tunnel health. The free tunnel drops to ~15 KB/s while a browser downloads the
         # bundle, so one slow answer is NOT a dead tunnel: require 3 consecutive failed

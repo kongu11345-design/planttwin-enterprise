@@ -77,8 +77,32 @@ The cluster takes 1–3 minutes to provision. Its hostname looks like
 Use this instead of sections 1–4 when MongoDB runs on the same machine as the
 API. No Atlas account and no credentials are needed for a default local install.
 
-1. Start a local MongoDB server on port 27017. On this Windows box (checked
-   2026-12-19: no `mongod`, no Docker installed, `winget` and `choco` present):
+1. Start a local MongoDB server on port 27017.
+
+   **Already done on this workstation (2026-12-19, no admin needed).** The
+   operator session is not elevated, so the MongoDB Community MSI service was
+   not used. Instead the official Windows zip (`8.0.40`) is unpacked under
+   `%LOCALAPPDATA%\planttwin-live\mongodb\mongodb-win32-x86_64-windows-8.0.40\bin\mongod.exe`,
+   with data in `%LOCALAPPDATA%\planttwin-live\mongodb-data` and log in
+   `%LOCALAPPDATA%\planttwin-live\mongod.log`. `keep-live.ps1` starts `mongod`
+   when 127.0.0.1:27017 is not listening, so it comes back with the watchdog
+   (and at logon through the `PlantTwin Keep Live` task). Manual start:
+
+   ```powershell
+   $live = Join-Path $env:LOCALAPPDATA "planttwin-live"
+   Start-Process (Join-Path $live "mongodb\mongodb-win32-x86_64-windows-8.0.40\bin\mongod.exe") `
+     -ArgumentList @("--dbpath", (Join-Path $live "mongodb-data"), "--bind_ip", "127.0.0.1", "--port", "27017", "--logpath", (Join-Path $live "mongod.log"), "--logappend") -WindowStyle Hidden
+   Test-NetConnection 127.0.0.1 -Port 27017
+   ```
+
+   This is MongoDB with no auth bound to loopback only. In MongoDB Compass,
+   edit the `infra` connection to
+   `mongodb://127.0.0.1:27017/?directConnection=true` (without
+   `directConnection=true` the driver may still try `localhost` -> `::1` and
+   get `ECONNREFUSED ::1:27017`). Both `127.0.0.1:27017` and `[::1]:27017`
+   refused in Compass means no `mongod` was running at all.
+
+   **Alternative — Windows service (needs an elevated shell):**
 
    ```powershell
    winget install --id MongoDB.Server --accept-source-agreements --accept-package-agreements
@@ -86,13 +110,9 @@ API. No Atlas account and no credentials are needed for a default local install.
    choco install mongodb -y
    ```
 
-   The MongoDB Community MSI installs a Windows service named `MongoDB`
-   listening on `127.0.0.1:27017`. Check it with:
-
-   ```powershell
-   Get-Service MongoDB
-   Test-NetConnection 127.0.0.1 -Port 27017
-   ```
+   The MSI installs a Windows service named `MongoDB` listening on
+   `127.0.0.1:27017`. Check it with `Get-Service MongoDB` and
+   `Test-NetConnection 127.0.0.1 -Port 27017`.
 
    If you prefer Docker on another machine:
    `docker run -d --name planttwin-mongo -p 127.0.0.1:27017:27017 -v planttwin-mongo:/data/db mongo:7`
@@ -129,8 +149,10 @@ API. No Atlas account and no credentials are needed for a default local install.
    ```
 
    Exit 0 means the connection and the write canary succeeded. Exit 4 with
-   `ServerSelectionTimeoutError` means the service is not running yet — start
-   it with `Start-Service MongoDB` (elevated shell) and retry. Then set
+   `ServerSelectionTimeoutError` means `mongod` is not accepting connections on
+   27017 yet — for the bundled user-mode server start it with the command
+   above (or wait up to 15 s for the watchdog to do it); for the MSI service
+   run `Start-Service MongoDB` (elevated shell) and retry. Then set
    `MONGODB_TELEMETRY_ENABLED=true` if you want every 1 Hz scan mirrored.
 
 ## 5. Configure the API
