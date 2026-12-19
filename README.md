@@ -22,11 +22,11 @@ black/light industrial theme system.
 ## Live prototype
 
 <!-- LIVE-URL:START -->
-**Open the running prototype:** <https://leaf-motels-powered-diy.trycloudflare.com/>
+**Open the running prototype:** <https://disks-minimize-scope-argument.trycloudflare.com/>
 
-Quick links: [Dashboard](https://leaf-motels-powered-diy.trycloudflare.com/dashboard) | [3D Simulator](https://leaf-motels-powered-diy.trycloudflare.com/simulator) | [3D Plant](https://leaf-motels-powered-diy.trycloudflare.com/plant) | [Sensor health](https://leaf-motels-powered-diy.trycloudflare.com/sensor-health) | [Settings](https://leaf-motels-powered-diy.trycloudflare.com/settings) | [API docs](https://leaf-motels-powered-diy.trycloudflare.com/docs)
+Quick links: [Dashboard](https://disks-minimize-scope-argument.trycloudflare.com/dashboard) | [3D Simulator](https://disks-minimize-scope-argument.trycloudflare.com/simulator) | [3D Plant](https://disks-minimize-scope-argument.trycloudflare.com/plant) | [Sensor health](https://disks-minimize-scope-argument.trycloudflare.com/sensor-health) | [Settings](https://disks-minimize-scope-argument.trycloudflare.com/settings) | [API docs](https://disks-minimize-scope-argument.trycloudflare.com/docs)
 
-*Live tunnel from the operator's workstation, verified 2026-12-18 20:22; a watchdog (keep-live.ps1) restarts the API, web preview and tunnel if any of them stop, and rewrites this block when the tunnel URL changes. The free Cloudflare quick-tunnel hostname rotates on restart; if the link is stale, open the repo README.*
+*Live tunnel from the operator's workstation, verified 2026-12-19 06:17; a watchdog (keep-live.ps1) restarts the API, web preview and tunnel if any of them stop, and rewrites this block when the tunnel URL changes. The free Cloudflare quick-tunnel hostname rotates on restart; if the link is stale, open the repo README.*
 <!-- LIVE-URL:END -->
 
 That URL is the **full application** — React frontend + FastAPI backend + seeded SQLite
@@ -401,6 +401,13 @@ Copy `.env.example` to `.env`. The LLM provider is optional; without a key the a
 pipeline runs deterministic validation only and reports `llm: disabled` in every run —
 never a fabricated AI result. Every simulation, commissioning and control feature works
 without a model provider.
+
+**MongoDB (optional sidecar).** The core store stays SQLAlchemy (SQLite by default).
+An optional MongoDB Atlas sidecar can archive 1 Hz live scans and simulation run
+documents; leave `MONGODB_URI` blank to disable it. The step-by-step setup for
+`kongu11345@gmail.com` — Atlas signup, cluster, database user, IP access list, connection
+string, `.env`, optional `pymongo[srv]` install, `tools/mongo_check.py` and the
+`/api/health` `mongodb` field — is in [`docs/mongodb-setup.md`](docs/mongodb-setup.md).
 
 ---
 

@@ -1,18 +1,18 @@
 ﻿# Live prototype
 
-**Open the running prototype:** <https://leaf-motels-powered-diy.trycloudflare.com/>
+**Open the running prototype:** <https://disks-minimize-scope-argument.trycloudflare.com/>
 
 | page | link |
 | --- | --- |
-| Dashboard | <https://leaf-motels-powered-diy.trycloudflare.com/dashboard> |
-| 3D Process Simulator | <https://leaf-motels-powered-diy.trycloudflare.com/simulator> |
-| 3D Plant (material replicas) | <https://leaf-motels-powered-diy.trycloudflare.com/plant> |
-| Sensor health audit | <https://leaf-motels-powered-diy.trycloudflare.com/sensor-health> |
-| Settings (accent colour) | <https://leaf-motels-powered-diy.trycloudflare.com/settings> |
-| Landing page | <https://leaf-motels-powered-diy.trycloudflare.com/landing> |
-| API docs (Swagger) | <https://leaf-motels-powered-diy.trycloudflare.com/docs> |
+| Dashboard | <https://disks-minimize-scope-argument.trycloudflare.com/dashboard> |
+| 3D Process Simulator | <https://disks-minimize-scope-argument.trycloudflare.com/simulator> |
+| 3D Plant (material replicas) | <https://disks-minimize-scope-argument.trycloudflare.com/plant> |
+| Sensor health audit | <https://disks-minimize-scope-argument.trycloudflare.com/sensor-health> |
+| Settings (accent colour) | <https://disks-minimize-scope-argument.trycloudflare.com/settings> |
+| Landing page | <https://disks-minimize-scope-argument.trycloudflare.com/landing> |
+| API docs (Swagger) | <https://disks-minimize-scope-argument.trycloudflare.com/docs> |
 
-Public via a Cloudflare quick tunnel from the operator's machine, last verified 2026-12-18 20:22. A resident
+Public via a Cloudflare quick tunnel from the operator's machine, last verified 2026-12-19 06:17. A resident
 watchdog (`keep-live.ps1`) restarts the API, the web preview and the tunnel if any of them
 stop, and rewrites this file + the README block when the tunnel URL changes. The URL rotates
 when the tunnel restarts - check the README for the current one.
