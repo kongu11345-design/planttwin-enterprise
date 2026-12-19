@@ -80,7 +80,7 @@ export default function Dashboard() {
         </div>
         <div className="mt-2 flex flex-wrap items-center gap-3 text-2xs text-slate-500">
           <span>{live?.note ?? "All values are simulated from the same plant state that drives the 3D scene."}</span>
-          <Link to="/sensor-health" className="ml-auto text-cyanx-400">All 34 sensors →</Link>
+          <Link to="/live-data" className="ml-auto text-cyanx-400">All 34 live values →</Link>
           <Link to="/simulator" className="text-cyanx-400">Open 3D simulator →</Link>
         </div>
       </Card>

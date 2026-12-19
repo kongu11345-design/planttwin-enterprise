@@ -26,14 +26,16 @@ black/light industrial theme system.
 
 **Full live backend via the current tunnel:** <https://travelling-instructors-moses-revenue.trycloudflare.com/>
 
-Quick links: [Dashboard](https://kongu11345-design.github.io/planttwin-enterprise/dashboard) | [3D Simulator](https://kongu11345-design.github.io/planttwin-enterprise/simulator) | [3D Plant](https://kongu11345-design.github.io/planttwin-enterprise/plant) | [Sensor health](https://kongu11345-design.github.io/planttwin-enterprise/sensor-health) | [Settings](https://kongu11345-design.github.io/planttwin-enterprise/settings) | [Live backend dashboard](https://travelling-instructors-moses-revenue.trycloudflare.com/dashboard) | [API docs](https://travelling-instructors-moses-revenue.trycloudflare.com/docs)
+Quick links: [Dashboard](https://kongu11345-design.github.io/planttwin-enterprise/dashboard) | [Live data](https://kongu11345-design.github.io/planttwin-enterprise/live-data) | [3D Simulator](https://kongu11345-design.github.io/planttwin-enterprise/simulator) | [3D Plant](https://kongu11345-design.github.io/planttwin-enterprise/plant) | [Sensor health](https://kongu11345-design.github.io/planttwin-enterprise/sensor-health) | [Settings](https://kongu11345-design.github.io/planttwin-enterprise/settings) | [Live backend dashboard](https://travelling-instructors-moses-revenue.trycloudflare.com/dashboard) | [API docs](https://travelling-instructors-moses-revenue.trycloudflare.com/docs)
 
 *The GitHub Pages demo is a static build with a browser-side 1 Hz telemetry engine and bundled API fixtures: it opens and keeps ticking on its own, and connects to the live FastAPI backend automatically whenever the tunnel below is reachable. The Cloudflare quick tunnel runs the full FastAPI + SQLite stack from the operator's workstation, verified 2026-12-19 15:35; a watchdog (keep-live.ps1) restarts the API, web preview and tunnel if any of them stop, and rewrites this block + gh-pages pi-base.json when the tunnel URL changes. The free Cloudflare quick-tunnel hostname rotates on restart; if the tunnel link is stale, use the permanent demo or open the repo README.*
 <!-- LIVE-URL:END -->
 
-The **permanent demo** is a static GitHub Pages build of the full React SPA (28 routes) served
-from the `gh-pages` branch. Live values live in the 1 Hz strip on the dashboard and header and on
-the sensor-health, PLC and simulator pages: a browser-side port of the API's deterministic
+The **permanent demo** is a static GitHub Pages build of the full React SPA (29 routes) served
+from the `gh-pages` branch. Live values live in the always-on header ticker (six key instruments
+with per-scan deltas, visible on every route), the 1 Hz strip on the dashboard, the dedicated `/live-data`
+page (all 34 instruments with per-scan deltas, 24-scan trends and a scan log) and on the
+sensor-health, PLC and simulator pages: a browser-side port of the API's deterministic
 telemetry generator advances every reading once per second from a captured plant snapshot, and
 every other API call is answered from captured fixtures with in-memory mutation handlers. When
 `gh-pages` `api-base.json` points at a reachable tunnel, the same demo forwards `/api/*` to the
@@ -72,7 +74,7 @@ with 0 errors and 0 console errors.
 | Path | Contents |
 | --- | --- |
 | `apps/api` | FastAPI backend: document engine, 7-agent orchestrator, twin package (process model, PID, PLC, commissioning, instrument library), reporting, observability; `tests/` pytest suite and `smoke.py` end-to-end check |
-| `apps/web` | React 19 + TypeScript + Vite + React Three Fiber frontend (28 routes); `src/plant/layout.test.ts` vitest suite |
+| `apps/web` | React 19 + TypeScript + Vite + React Three Fiber frontend (29 routes); `src/plant/layout.test.ts` vitest suite |
 | `sample-data` | Generated on first boot: `pid-drawings/WTP-PID-001_RevA.pdf`, `_RevB.pdf`, `general-arrangement/WTP-GA-001.pdf` |
 | `scripts` | `check_physics.py` headless physics regression |
 | `docs` | Architecture, data model, agent workflow, assumptions, deployment, attribution, demonstration script |
@@ -81,10 +83,11 @@ with 0 errors and 0 console errors.
 
 ---
 
-## Routes (28)
+## Routes (29)
 
 **Process** — `/landing` (public landing; `/` redirects to `/dashboard`) · `/dashboard` ·
-`/plant` (3D twin) · `/simulator` (3D process simulator) · `/loops` (control loops and
+`/live-data` (all 34 instruments at 1 Hz, with per-scan deltas, 24-scan trends and a scan
+log) · `/plant` (3D twin) · `/simulator` (3D process simulator) · `/loops` (control loops and
 PID lab) · `/alarms` (alarm investigation) · `/flow` (process flow tracer) · `/replay`
 (trace replay) · `/efficiency` (plant efficiency)
 
@@ -279,7 +282,7 @@ Measured against a live `uvicorn` instance and a built bundle, not asserted.
 | Reports | PDF 8.8 KB · XLSX 20.4 KB · PPTX 43.3 KB |
 | Simulation | primed at 55.0 m³/h, run IDs `SIM-…`, fault run raises `DEV-FIC-101` at 90 s |
 | Frontend | `tsc --noEmit` clean, `vite build` succeeds, 8 vitest tests pass |
-| Browser | headless Chrome loaded all 28 routes: 0 console errors, 0 page errors, WebGL canvas on `/plant` and `/simulator` |
+| Browser | headless Chrome loaded all 29 routes: 0 console errors, 0 page errors, WebGL canvas on `/plant` and `/simulator` |
 | Physics | `check_physics.py` green across all 15 scenarios |
 
 ---

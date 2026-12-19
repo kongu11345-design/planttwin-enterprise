@@ -1049,7 +1049,7 @@ export async function installStaticDemo(): Promise<void> {
   if (installed) return;
   installed = true;
   nativeFetch = window.fetch.bind(window);
-  (window as unknown as { __ptDemo?: unknown }).__ptDemo = { assetUrl };
+  (window as unknown as { __ptDemo?: unknown }).__ptDemo = { assetUrl, backend: () => backendUrl };
   ready = loadDemo();
   void ready.catch((e) => console.warn("[planttwin demo] asset load failed", e));
   window.fetch = demoFetch as typeof fetch;

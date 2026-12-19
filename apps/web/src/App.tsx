@@ -3,6 +3,7 @@ import Layout from "./components/Layout";
 import Landing from "./pages/Landing";
 import Auth from "./pages/Auth";
 import Dashboard from "./pages/Dashboard";
+import LiveData from "./pages/LiveData";
 import Plant3D from "./pages/Plant3D";
 import ProcessSimulator from "./pages/ProcessSimulator";
 import Loops from "./pages/Loops";
@@ -40,6 +41,7 @@ export default function App() {
       <Route path="/login" element={<Auth />} />
       <Route element={<Layout />}>
         <Route path="/dashboard" element={<Dashboard />} />
+        <Route path="/live-data" element={<LiveData />} />
         <Route path="/plant" element={<Plant3D />} />
         <Route path="/simulator" element={<ProcessSimulator />} />
         <Route path="/loops" element={<Loops />} />

@@ -1,4 +1,4 @@
-﻿# Live prototype
+# Live prototype
 
 **Permanent live demo (GitHub Pages, opens independently, no tunnel required):** <https://kongu11345-design.github.io/planttwin-enterprise/>
 
@@ -7,6 +7,7 @@
 | page | permanent demo | live backend (current tunnel) |
 | --- | --- | --- |
 | Dashboard | <https://kongu11345-design.github.io/planttwin-enterprise/dashboard> | <https://travelling-instructors-moses-revenue.trycloudflare.com/dashboard> |
+| Live data (all 34 instruments, 1 Hz) | <https://kongu11345-design.github.io/planttwin-enterprise/live-data> | <https://travelling-instructors-moses-revenue.trycloudflare.com/live-data> |
 | 3D Process Simulator | <https://kongu11345-design.github.io/planttwin-enterprise/simulator> | <https://travelling-instructors-moses-revenue.trycloudflare.com/simulator> |
 | 3D Plant (material replicas) | <https://kongu11345-design.github.io/planttwin-enterprise/plant> | <https://travelling-instructors-moses-revenue.trycloudflare.com/plant> |
 | Sensor health audit | <https://kongu11345-design.github.io/planttwin-enterprise/sensor-health> | <https://travelling-instructors-moses-revenue.trycloudflare.com/sensor-health> |
@@ -17,7 +18,10 @@
 The GitHub Pages demo is a static build with a browser-side 1 Hz telemetry engine and bundled
 API fixtures. It opens and keeps ticking with no backend attached, and connects to the live
 FastAPI backend automatically whenever the tunnel below is reachable (it reads the current
-tunnel URL from gh-pages pi-base.json, which the watchdog updates on every rotation).
+tunnel URL from gh-pages api-base.json, which the watchdog updates on every rotation).
+Live values are always on screen: a header ticker (six key instruments + deltas, on every route)
+and a scan counter update every second, and `/live-data` lists all 34 instruments with per-scan
+deltas, 24-scan trends and a scan log.
 
 The full live backend is public via a Cloudflare quick tunnel from the operator's machine, last
 verified 2026-12-19 15:35. A resident watchdog (`keep-live.ps1`) restarts the API, the web preview and

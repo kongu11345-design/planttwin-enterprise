@@ -19,7 +19,7 @@ Versions are the pinned ones in `apps/web/package.json` and
 
 | Tool | Version | What it is used for |
 | --- | --- | --- |
-| React + React DOM | 19.1 | Component UI for all 28 application routes |
+| React + React DOM | 19.1 | Component UI for all 29 application routes |
 | TypeScript | 5.8 | Type-safe code; `tsc --noEmit` is part of every build |
 | Vite | 6.3 | Dev server, production build, preview server; `@vitejs/plugin-react` 4.4 |
 | Vite preview proxy | built into Vite | Proxies `/api/*` on port 4173 to FastAPI on port 8000 so one origin serves UI + API |
@@ -71,7 +71,7 @@ Versions are the pinned ones in `apps/web/package.json` and
 | `keep-live.ps1` (PowerShell watchdog) | Resident loop: health-checks API, preview and tunnel; restarts whichever stops; rotates the tunnel only after 3 failures; rewrites README/LIVE_DEMO and updates `gh-pages` `api-base.json` via GitHub Contents API on URL changes |
 | GitHub Actions | CI workflow `.github/workflows/planttwin-ci.yml`: backend tests, frontend build, Docker Compose build |
 | Docker / docker-compose | `Dockerfile`, `apps/api/Dockerfile` (with healthcheck), `apps/web/Dockerfile` + `nginx.conf`, `docker-compose.yml` for portable deployment (CI builds; not executed on the author's workstation) |
-| Headless Chrome + Puppeteer | Automated audits: all 28 routes, console/page errors, NaN/undefined, live ticking, theme/accent persistence, asset loads, standalone and backend-attached modes |
+| Headless Chrome + Puppeteer | Automated audits: all 29 routes, console/page errors, NaN/undefined, live ticking, theme/accent persistence, asset loads, standalone and backend-attached modes |
 
 ### 1.5 Engineering domain models inside the app
 

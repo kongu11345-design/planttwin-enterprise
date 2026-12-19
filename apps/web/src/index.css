@@ -188,6 +188,17 @@ body {
   animation: pulse-dot 1.6s ease-in-out infinite;
 }
 
+@keyframes live-flash {
+  0% { background: rgb(var(--accent-500) / 0.22); }
+  100% { background: transparent; }
+}
+.live-flash {
+  animation: live-flash 0.9s ease-out;
+  border-radius: 3px;
+  padding: 0 2px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .live-dot { animation: none; }
+  .live-flash { animation: none; }
 }

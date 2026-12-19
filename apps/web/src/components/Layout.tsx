@@ -1,4 +1,6 @@
-import { NavLink, Outlet, useLocation } from "react-router-dom";
+import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
+import { useEffect, useRef } from "react";
+import type { TLiveInstrument } from "../api/client";
 import { ACCENT_PRESETS, useApp } from "../store/AppContext";
 import { useLive } from "../store/LiveContext";
 import ErrorBoundary from "./ErrorBoundary";
@@ -10,6 +12,7 @@ const GROUPS: Array<{ title: string; items: NavItem[] }> = [
     title: "Process",
     items: [
       { to: "/dashboard", label: "Dashboard", icon: "▦" },
+      { to: "/live-data", label: "Live Data", icon: "◷" },
       { to: "/plant", label: "3D Plant", icon: "◈" },
       { to: "/simulator", label: "3D Process Simulator", icon: "∿" },
       { to: "/flow", label: "Process Flow Tracer", icon: "⇢" },
@@ -53,6 +56,68 @@ const GROUPS: Array<{ title: string; items: NavItem[] }> = [
     ],
   },
 ];
+
+// Tags shown in the always-on header ticker (one per zone family). The values
+// come from the same 1 Hz `useLive()` feed as the dashboard; a keyed span
+// re-triggers the flash animation on every scan so the change is visible.
+const TICKER_TAGS = ["FT-101", "LT-101", "PT-101", "TT-101", "AIT-101", "FCV-101"];
+
+function decimalsOf(text: string): number {
+  const m = /\.(\d+)/.exec(text);
+  return m ? Math.min(4, m[1].length) : 0;
+}
+
+function LiveTicker() {
+  const { live, stale } = useLive();
+  const prev = useRef<Record<string, number>>({});
+  const seen = useRef(0);
+
+  const picks: Array<{ row: TLiveInstrument; dv: number | null }> = [];
+  for (const tag of TICKER_TAGS) {
+    const row = (live?.instruments ?? []).find((r) => r.tag === tag);
+    if (!row) continue;
+    const p = prev.current[row.tag];
+    picks.push({ row, dv: p === undefined ? null : row.value - p });
+  }
+
+  useEffect(() => {
+    if (!live || live.scan === seen.current) return;
+    seen.current = live.scan;
+    const next: Record<string, number> = {};
+    for (const r of live.instruments) next[r.tag] = r.value;
+    prev.current = next;
+  }, [live]);
+
+  return (
+    <div className="h-8 shrink-0 border-b border-slate-700/70 bg-navy-950/70 flex items-center gap-3 px-4 overflow-x-auto scroll-thin text-2xs whitespace-nowrap">
+      <span className="flex items-center gap-1.5 shrink-0">
+        <span className={stale ? "w-1.5 h-1.5 rounded-full bg-slate-600" : "live-dot"} />
+        <span className="uppercase tracking-[0.16em] text-slate-400">{stale ? "live stale" : "live 1 Hz"}</span>
+      </span>
+      <span className="shrink-0 font-mono text-slate-500">{live ? `scan #${live.scan}` : "scan —"}</span>
+      {picks.map(({ row, dv }) => {
+        const dp = decimalsOf(row.value_text);
+        return (
+          <span key={row.tag} className="shrink-0 flex items-baseline gap-1.5 border-l border-slate-700/60 pl-3">
+            <span className="font-mono text-slate-500">{row.tag}</span>
+            <span
+              key={`${row.tag}-${live?.scan}`}
+              className={`live-flash font-mono tabular-nums ${row.alarm ? "text-signal-trip" : dv && dv > 0 ? "text-emerald-300" : dv && dv < 0 ? "text-orange-300" : "text-slate-200"}`}
+            >
+              {row.value_text}
+            </span>
+            {dv != null && Math.abs(dv) > 1e-12 && (
+              <span className={`font-mono text-[10px] ${dv > 0 ? "text-emerald-400/80" : "text-orange-400/80"}`}>
+                {dv > 0 ? "▲+" : "▼"} {Math.abs(dv).toFixed(dp)}
+              </span>
+            )}
+          </span>
+        );
+      })}
+      <Link to="/live-data" className="ml-auto shrink-0 text-cyanx-400">all 34 live values →</Link>
+    </div>
+  );
+}
 
 export default function Layout() {
   const { dashboard, projectId, projects, setProjectId, operator, theme, setTheme, accent, setAccent } = useApp();
@@ -176,6 +241,7 @@ export default function Layout() {
             <span className="hidden md:inline text-slate-500 tracking-[0.16em]">DESIGN → BUILD → OPERATE</span>
           </div>
         </header>
+        <LiveTicker />
         <main className="flex-1 overflow-auto scroll-thin" key={loc.pathname}>
           {/* keyed on the route so a failed page resets when you navigate away */}
           <ErrorBoundary key={loc.pathname}>
