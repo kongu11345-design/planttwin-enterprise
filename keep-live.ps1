@@ -291,7 +291,7 @@ $MarkerStart
 
 **Full live backend via the current tunnel:** <$url/$suffix>
 
-Quick links: [Dashboard]($pages/dashboard) | [3D Simulator]($pages/simulator) | [3D Plant]($pages/plant) | [Sensor health]($pages/sensor-health) | [Settings]($pages/settings) | [Live backend dashboard]($url/dashboard$suffix) | [API docs]($url/docs$suffix)
+Quick links: [Dashboard]($pages/dashboard/) | [Live data]($pages/live-data/) | [3D Simulator]($pages/simulator/) | [3D Plant]($pages/plant/) | [Sensor health]($pages/sensor-health/) | [Settings]($pages/settings/) | [Live backend dashboard]($url/dashboard$suffix) | [API docs]($url/docs$suffix)
 
 *The GitHub Pages demo is a static build with a browser-side 1 Hz telemetry engine and bundled API fixtures: it opens and keeps ticking on its own, and connects to the live FastAPI backend automatically whenever the tunnel below is reachable. The $tunnelName quick tunnel runs the full FastAPI + SQLite stack from the operator's workstation, verified $stamp; a watchdog (`keep-live.ps1`) restarts the API, web preview and tunnel if any of them stop, and rewrites this block + `gh-pages` `api-base.json` when the tunnel URL changes. The free $tunnelName quick-tunnel hostname rotates on restart; if the tunnel link is stale, use the permanent demo or open the repo README.*
 $MarkerEnd
@@ -318,12 +318,13 @@ $MarkerEnd
 
 | page | permanent demo | live backend (current tunnel) |
 | --- | --- | --- |
-| Dashboard | <$pages/dashboard> | <$url/dashboard$suffix> |
-| 3D Process Simulator | <$pages/simulator> | <$url/simulator$suffix> |
-| 3D Plant (material replicas) | <$pages/plant> | <$url/plant$suffix> |
-| Sensor health audit | <$pages/sensor-health> | <$url/sensor-health$suffix> |
-| Settings (accent colour) | <$pages/settings> | <$url/settings$suffix> |
-| Landing page | <$pages/landing> | <$url/landing$suffix> |
+| Dashboard | <$pages/dashboard/> | <$url/dashboard$suffix> |
+| Live data (all 34 instruments, 1 Hz) | <$pages/live-data/> | <$url/live-data$suffix> |
+| 3D Process Simulator | <$pages/simulator/> | <$url/simulator$suffix> |
+| 3D Plant (material replicas) | <$pages/plant/> | <$url/plant$suffix> |
+| Sensor health audit | <$pages/sensor-health/> | <$url/sensor-health$suffix> |
+| Settings (accent colour) | <$pages/settings/> | <$url/settings$suffix> |
+| Landing page | <$pages/landing/> | <$url/landing$suffix> |
 | API docs (Swagger) | - | <$url/docs$suffix> |
 
 The GitHub Pages demo is a static build with a browser-side 1 Hz telemetry engine and bundled
@@ -344,7 +345,8 @@ $serveoNote- The tunnel routes to the Vite preview server on port 4173, which pr
   and the API share one origin.
 - The permanent demo is served from the ``gh-pages`` branch of
   ``kongu11345-design/planttwin-enterprise``, built with ``npm run build:static`` in
-  ``apps/web`` (base ``/planttwin-enterprise/``, deep links via ``404.html``).
+  ``apps/web`` (base ``/planttwin-enterprise/``, deep links via ``404.html`` and the 29
+  published SPA route directories).
 - Everything in the app is simulated data seeded on first start; do not enter real secrets on
   the public demo instance.
 "@

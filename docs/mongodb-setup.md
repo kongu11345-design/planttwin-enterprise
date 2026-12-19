@@ -321,9 +321,10 @@ if mongo.telemetry_enabled():
    "0 documents" is normal and does not mean data is missing.
 4. `live_scans` shows one row per forwarded `GET /api/projects/{id}/twin/live`
    scan (`project_id`, `scan`, `ts`, `stored_at`, `scenario_name`,
-   `instruments[34]`, `active_alarms`, ...). Use the refresh icon next to the
-   page-size selector after opening the demo; scans are written only while a
-   live client is polling the backend.
+   `instruments[34]`, `active_alarms`, ...). To generate fresh scans, open the
+   live data page at <https://kongu11345-design.github.io/planttwin-enterprise/live-data/>
+   (or any demo page) and use the refresh icon next to the page-size selector in
+   Atlas; scans are written only while a live client is polling the backend.
 5. Switch the top-right toggle from JSON tree to table view to read `scan`,
    `ts` and `stored_at` as columns. TTL index `stored_at_ttl` removes documents
    after `MONGODB_TTL_SECONDS` (7 days by default).

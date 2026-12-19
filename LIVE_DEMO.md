@@ -2,17 +2,19 @@
 
 **Permanent live demo (GitHub Pages, opens independently, no tunnel required):** <https://kongu11345-design.github.io/planttwin-enterprise/>
 
+**Live data page (all 34 instruments, 1 Hz):** <https://kongu11345-design.github.io/planttwin-enterprise/live-data/>
+
 **Full live backend via the current tunnel:** <https://travelling-instructors-moses-revenue.trycloudflare.com/>
 
 | page | permanent demo | live backend (current tunnel) |
 | --- | --- | --- |
-| Dashboard | <https://kongu11345-design.github.io/planttwin-enterprise/dashboard> | <https://travelling-instructors-moses-revenue.trycloudflare.com/dashboard> |
-| Live data (all 34 instruments, 1 Hz) | <https://kongu11345-design.github.io/planttwin-enterprise/live-data> | <https://travelling-instructors-moses-revenue.trycloudflare.com/live-data> |
-| 3D Process Simulator | <https://kongu11345-design.github.io/planttwin-enterprise/simulator> | <https://travelling-instructors-moses-revenue.trycloudflare.com/simulator> |
-| 3D Plant (material replicas) | <https://kongu11345-design.github.io/planttwin-enterprise/plant> | <https://travelling-instructors-moses-revenue.trycloudflare.com/plant> |
-| Sensor health audit | <https://kongu11345-design.github.io/planttwin-enterprise/sensor-health> | <https://travelling-instructors-moses-revenue.trycloudflare.com/sensor-health> |
-| Settings (accent colour) | <https://kongu11345-design.github.io/planttwin-enterprise/settings> | <https://travelling-instructors-moses-revenue.trycloudflare.com/settings> |
-| Landing page | <https://kongu11345-design.github.io/planttwin-enterprise/landing> | <https://travelling-instructors-moses-revenue.trycloudflare.com/landing> |
+| Dashboard | <https://kongu11345-design.github.io/planttwin-enterprise/dashboard/> | <https://travelling-instructors-moses-revenue.trycloudflare.com/dashboard> |
+| Live data (all 34 instruments, 1 Hz) | <https://kongu11345-design.github.io/planttwin-enterprise/live-data/> | <https://travelling-instructors-moses-revenue.trycloudflare.com/live-data> |
+| 3D Process Simulator | <https://kongu11345-design.github.io/planttwin-enterprise/simulator/> | <https://travelling-instructors-moses-revenue.trycloudflare.com/simulator> |
+| 3D Plant (material replicas) | <https://kongu11345-design.github.io/planttwin-enterprise/plant/> | <https://travelling-instructors-moses-revenue.trycloudflare.com/plant> |
+| Sensor health audit | <https://kongu11345-design.github.io/planttwin-enterprise/sensor-health/> | <https://travelling-instructors-moses-revenue.trycloudflare.com/sensor-health> |
+| Settings (accent colour) | <https://kongu11345-design.github.io/planttwin-enterprise/settings/> | <https://travelling-instructors-moses-revenue.trycloudflare.com/settings> |
+| Landing page | <https://kongu11345-design.github.io/planttwin-enterprise/landing/> | <https://travelling-instructors-moses-revenue.trycloudflare.com/landing> |
 | API docs (Swagger) | - | <https://travelling-instructors-moses-revenue.trycloudflare.com/docs> |
 
 The GitHub Pages demo is a static build with a browser-side 1 Hz telemetry engine and bundled

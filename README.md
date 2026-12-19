@@ -21,12 +21,14 @@ black/light industrial theme system.
 
 ## Live prototype
 
+**Live telemetry page (all 34 instruments, 1 Hz, deltas, trends):** <https://kongu11345-design.github.io/planttwin-enterprise/live-data/>
+
 <!-- LIVE-URL:START -->
 **Permanent live demo (opens independently, no tunnel required):** <https://kongu11345-design.github.io/planttwin-enterprise/>
 
 **Full live backend via the current tunnel:** <https://travelling-instructors-moses-revenue.trycloudflare.com/>
 
-Quick links: [Dashboard](https://kongu11345-design.github.io/planttwin-enterprise/dashboard) | [Live data](https://kongu11345-design.github.io/planttwin-enterprise/live-data) | [3D Simulator](https://kongu11345-design.github.io/planttwin-enterprise/simulator) | [3D Plant](https://kongu11345-design.github.io/planttwin-enterprise/plant) | [Sensor health](https://kongu11345-design.github.io/planttwin-enterprise/sensor-health) | [Settings](https://kongu11345-design.github.io/planttwin-enterprise/settings) | [Live backend dashboard](https://travelling-instructors-moses-revenue.trycloudflare.com/dashboard) | [API docs](https://travelling-instructors-moses-revenue.trycloudflare.com/docs)
+Quick links: [Dashboard](https://kongu11345-design.github.io/planttwin-enterprise/dashboard/) | [Live data](https://kongu11345-design.github.io/planttwin-enterprise/live-data/) | [3D Simulator](https://kongu11345-design.github.io/planttwin-enterprise/simulator/) | [3D Plant](https://kongu11345-design.github.io/planttwin-enterprise/plant/) | [Sensor health](https://kongu11345-design.github.io/planttwin-enterprise/sensor-health/) | [Settings](https://kongu11345-design.github.io/planttwin-enterprise/settings/) | [Live backend dashboard](https://travelling-instructors-moses-revenue.trycloudflare.com/dashboard) | [API docs](https://travelling-instructors-moses-revenue.trycloudflare.com/docs)
 
 *The GitHub Pages demo is a static build with a browser-side 1 Hz telemetry engine and bundled API fixtures: it opens and keeps ticking on its own, and connects to the live FastAPI backend automatically whenever the tunnel below is reachable. The Cloudflare quick tunnel runs the full FastAPI + SQLite stack from the operator's workstation, verified 2026-12-19 15:35; a watchdog (keep-live.ps1) restarts the API, web preview and tunnel if any of them stop, and rewrites this block + gh-pages pi-base.json when the tunnel URL changes. The free Cloudflare quick-tunnel hostname rotates on restart; if the tunnel link is stale, use the permanent demo or open the repo README.*
 <!-- LIVE-URL:END -->
@@ -56,7 +58,7 @@ headless Chrome: `/` redirects to `/dashboard`, `/sensor-health` shows the simul
 with 0 errors and 0 console errors.
 
 - **How the permanent demo works:** `apps/web` builds with `--mode staticdemo` (`base`
-  `/planttwin-enterprise/`, `404.html` for deep links). `src/demo/staticDemo.ts` installs a
+  `/planttwin-enterprise/`, `404.html` and a directory per SPA route for direct deep links). `src/demo/staticDemo.ts` installs a
   `window.fetch` interceptor before React renders: `GET /api/projects/1/twin/live` is generated at
   1 Hz from the captured scan using the same per-tag noise/jitter as `apps/api/app/twin/live.py`;
   all other GETs, mutable lists and the simulator endpoints are served from the bundled fixtures
