@@ -76,6 +76,29 @@ def run_git(args: list[str], cwd: Path, env: dict[str, str] | None = None) -> su
     )
 
 
+# SPA routes from apps/web/src/App.tsx. GitHub Pages answers an unknown path
+# with 404.html, which boots the app but with HTTP 404 (and some link previews,
+# proxies and in-app browsers refuse to render it). Publishing each route as a
+# real directory with a copy of index.html makes /dashboard, /live-data, ...
+# return 200 (via a trailing-slash redirect) on a direct open.
+ROUTES = (
+    "landing", "login", "dashboard", "live-data", "plant", "simulator", "loops",
+    "alarms", "pid", "registers", "library", "thread", "revisions", "documents",
+    "commissioning", "plc", "calibration", "sensor-health", "cause-effect", "flow",
+    "replay", "efficiency", "agents", "audit", "maintenance", "training",
+    "reports", "ops", "settings",
+)
+
+
+def add_route_dirs(stage: Path) -> int:
+    index = stage / "index.html"
+    for route in ROUTES:
+        target = stage / route / "index.html"
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(index, target)
+    return len(ROUTES)
+
+
 def publish_dist(token: str) -> None:
     if not (DIST / "index.html").exists():
         raise SystemExit(f"{DIST}/index.html missing - run `npm run build:static` in apps/web first")
@@ -83,6 +106,7 @@ def publish_dist(token: str) -> None:
     if stage.exists():
         shutil.rmtree(stage)
     shutil.copytree(DIST, stage)
+    n_routes = add_route_dirs(stage)
     # Make sure git does not skip the dotfiles we need on Pages.
     for args in (
         ["init", "-b", BRANCH],
@@ -108,7 +132,7 @@ def publish_dist(token: str) -> None:
         raise SystemExit(f"git push failed:\n{res.stdout[-2000:]}")
     head = run_git(["rev-parse", "--short", "HEAD"], stage).stdout.strip()
     files = sum(1 for _ in stage.rglob("*") if _.is_file())
-    print(f"pushed {files} files to {OWNER}/{REPO}:{BRANCH} at {head}")
+    print(f"pushed {files} files ({n_routes} SPA route dirs + 404.html) to {OWNER}/{REPO}:{BRANCH} at {head}")
 
 
 def update_api_base(token: str, url: str) -> None:
