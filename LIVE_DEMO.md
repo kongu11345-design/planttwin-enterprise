@@ -2,18 +2,18 @@
 
 **Permanent live demo (GitHub Pages, opens independently, no tunnel required):** <https://kongu11345-design.github.io/planttwin-enterprise/>
 
-**Full live backend via the current tunnel:** <https://holes-rpg-worldcat-behavior.trycloudflare.com/>
+**Full live backend via the current tunnel:** <https://bidding-rhode-george-football.trycloudflare.com/>
 
 | page | permanent demo | live backend (current tunnel) |
 | --- | --- | --- |
-| Dashboard | <https://kongu11345-design.github.io/planttwin-enterprise/dashboard/> | <https://holes-rpg-worldcat-behavior.trycloudflare.com/dashboard> |
-| Live data (all 34 instruments, 1 Hz) | <https://kongu11345-design.github.io/planttwin-enterprise/live-data/> | <https://holes-rpg-worldcat-behavior.trycloudflare.com/live-data> |
-| 3D Process Simulator | <https://kongu11345-design.github.io/planttwin-enterprise/simulator/> | <https://holes-rpg-worldcat-behavior.trycloudflare.com/simulator> |
-| 3D Plant (material replicas) | <https://kongu11345-design.github.io/planttwin-enterprise/plant/> | <https://holes-rpg-worldcat-behavior.trycloudflare.com/plant> |
-| Sensor health audit | <https://kongu11345-design.github.io/planttwin-enterprise/sensor-health/> | <https://holes-rpg-worldcat-behavior.trycloudflare.com/sensor-health> |
-| Settings (accent colour) | <https://kongu11345-design.github.io/planttwin-enterprise/settings/> | <https://holes-rpg-worldcat-behavior.trycloudflare.com/settings> |
-| Landing page | <https://kongu11345-design.github.io/planttwin-enterprise/landing/> | <https://holes-rpg-worldcat-behavior.trycloudflare.com/landing> |
-| API docs (Swagger) | - | <https://holes-rpg-worldcat-behavior.trycloudflare.com/docs> |
+| Dashboard | <https://kongu11345-design.github.io/planttwin-enterprise/dashboard/> | <https://bidding-rhode-george-football.trycloudflare.com/dashboard> |
+| Live data (all 34 instruments, 1 Hz) | <https://kongu11345-design.github.io/planttwin-enterprise/live-data/> | <https://bidding-rhode-george-football.trycloudflare.com/live-data> |
+| 3D Process Simulator | <https://kongu11345-design.github.io/planttwin-enterprise/simulator/> | <https://bidding-rhode-george-football.trycloudflare.com/simulator> |
+| 3D Plant (material replicas) | <https://kongu11345-design.github.io/planttwin-enterprise/plant/> | <https://bidding-rhode-george-football.trycloudflare.com/plant> |
+| Sensor health audit | <https://kongu11345-design.github.io/planttwin-enterprise/sensor-health/> | <https://bidding-rhode-george-football.trycloudflare.com/sensor-health> |
+| Settings (accent colour) | <https://kongu11345-design.github.io/planttwin-enterprise/settings/> | <https://bidding-rhode-george-football.trycloudflare.com/settings> |
+| Landing page | <https://kongu11345-design.github.io/planttwin-enterprise/landing/> | <https://bidding-rhode-george-football.trycloudflare.com/landing> |
+| API docs (Swagger) | - | <https://bidding-rhode-george-football.trycloudflare.com/docs> |
 
 The GitHub Pages demo is a static build with a browser-side 1 Hz telemetry engine and bundled
 API fixtures. It opens and keeps ticking with no backend attached, and connects to the live
@@ -21,7 +21,7 @@ FastAPI backend automatically whenever the tunnel below is reachable (it reads t
 tunnel URL from gh-pages pi-base.json, which the watchdog updates on every rotation).
 
 The full live backend is public via a Cloudflare quick tunnel from the operator's machine, last
-verified 2026-12-20 11:28. A resident watchdog (`keep-live.ps1`) restarts the API, the web preview and
+verified 2026-12-20 11:41. A resident watchdog (`keep-live.ps1`) restarts the API, the web preview and
 the tunnel if any of them stop, and rewrites this file + the README block + `gh-pages`
 `api-base.json` when the tunnel URL changes. The URL rotates when the tunnel restarts - check
 the README for the current one.
