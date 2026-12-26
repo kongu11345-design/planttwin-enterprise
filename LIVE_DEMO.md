@@ -2,18 +2,18 @@
 
 **Permanent live demo (GitHub Pages, opens independently, no tunnel required):** <https://kongu11345-design.github.io/planttwin-enterprise/>
 
-**Full live backend via the current tunnel:** <https://developing-shame-whom-essays.trycloudflare.com/>
+**Full live backend via the current tunnel:** <https://complex-presentations-eden-vocals.trycloudflare.com/>
 
 | page | permanent demo | live backend (current tunnel) |
 | --- | --- | --- |
-| Dashboard | <https://kongu11345-design.github.io/planttwin-enterprise/dashboard/> | <https://developing-shame-whom-essays.trycloudflare.com/dashboard> |
-| Live data (all 34 instruments, 1 Hz) | <https://kongu11345-design.github.io/planttwin-enterprise/live-data/> | <https://developing-shame-whom-essays.trycloudflare.com/live-data> |
-| 3D Process Simulator | <https://kongu11345-design.github.io/planttwin-enterprise/simulator/> | <https://developing-shame-whom-essays.trycloudflare.com/simulator> |
-| 3D Plant (material replicas) | <https://kongu11345-design.github.io/planttwin-enterprise/plant/> | <https://developing-shame-whom-essays.trycloudflare.com/plant> |
-| Sensor health audit | <https://kongu11345-design.github.io/planttwin-enterprise/sensor-health/> | <https://developing-shame-whom-essays.trycloudflare.com/sensor-health> |
-| Settings (accent colour) | <https://kongu11345-design.github.io/planttwin-enterprise/settings/> | <https://developing-shame-whom-essays.trycloudflare.com/settings> |
-| Landing page | <https://kongu11345-design.github.io/planttwin-enterprise/landing/> | <https://developing-shame-whom-essays.trycloudflare.com/landing> |
-| API docs (Swagger) | - | <https://developing-shame-whom-essays.trycloudflare.com/docs> |
+| Dashboard | <https://kongu11345-design.github.io/planttwin-enterprise/dashboard/> | <https://complex-presentations-eden-vocals.trycloudflare.com/dashboard> |
+| Live data (all 34 instruments, 1 Hz) | <https://kongu11345-design.github.io/planttwin-enterprise/live-data/> | <https://complex-presentations-eden-vocals.trycloudflare.com/live-data> |
+| 3D Process Simulator | <https://kongu11345-design.github.io/planttwin-enterprise/simulator/> | <https://complex-presentations-eden-vocals.trycloudflare.com/simulator> |
+| 3D Plant (material replicas) | <https://kongu11345-design.github.io/planttwin-enterprise/plant/> | <https://complex-presentations-eden-vocals.trycloudflare.com/plant> |
+| Sensor health audit | <https://kongu11345-design.github.io/planttwin-enterprise/sensor-health/> | <https://complex-presentations-eden-vocals.trycloudflare.com/sensor-health> |
+| Settings (accent colour) | <https://kongu11345-design.github.io/planttwin-enterprise/settings/> | <https://complex-presentations-eden-vocals.trycloudflare.com/settings> |
+| Landing page | <https://kongu11345-design.github.io/planttwin-enterprise/landing/> | <https://complex-presentations-eden-vocals.trycloudflare.com/landing> |
+| API docs (Swagger) | - | <https://complex-presentations-eden-vocals.trycloudflare.com/docs> |
 
 The GitHub Pages demo is a static build with a browser-side 1 Hz telemetry engine and bundled
 API fixtures. It opens and keeps ticking with no backend attached, and connects to the live
@@ -21,7 +21,7 @@ FastAPI backend automatically whenever the tunnel below is reachable (it reads t
 tunnel URL from gh-pages pi-base.json, which the watchdog updates on every rotation).
 
 The full live backend is public via a Cloudflare quick tunnel from the operator's machine, last
-verified 2026-12-26 14:32. A resident watchdog (`keep-live.ps1`) restarts the API, the web preview and
+verified 2026-12-26 18:07. A resident watchdog (`keep-live.ps1`) restarts the API, the web preview and
 the tunnel if any of them stop, and rewrites this file + the README block + `gh-pages`
 `api-base.json` when the tunnel URL changes. The URL rotates when the tunnel restarts - check
 the README for the current one.
