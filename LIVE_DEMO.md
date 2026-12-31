@@ -2,33 +2,32 @@
 
 **Permanent live demo (GitHub Pages, opens independently, no tunnel required):** <https://kongu11345-design.github.io/planttwin-enterprise/>
 
-**Full live backend via the current tunnel:** <https://633a95f806b84c17-103-170-161-9.serveousercontent.com/?serveo-skip-browser-warning=true>
+**Full live backend via the current tunnel:** <https://thanks-jvc-row-useful.trycloudflare.com/>
 
 | page | permanent demo | live backend (current tunnel) |
 | --- | --- | --- |
-| Dashboard | <https://kongu11345-design.github.io/planttwin-enterprise/dashboard/> | <https://633a95f806b84c17-103-170-161-9.serveousercontent.com/dashboard?serveo-skip-browser-warning=true> |
-| Live data (all 34 instruments, 1 Hz) | <https://kongu11345-design.github.io/planttwin-enterprise/live-data/> | <https://633a95f806b84c17-103-170-161-9.serveousercontent.com/live-data?serveo-skip-browser-warning=true> |
-| 3D Process Simulator | <https://kongu11345-design.github.io/planttwin-enterprise/simulator/> | <https://633a95f806b84c17-103-170-161-9.serveousercontent.com/simulator?serveo-skip-browser-warning=true> |
-| 3D Plant (material replicas) | <https://kongu11345-design.github.io/planttwin-enterprise/plant/> | <https://633a95f806b84c17-103-170-161-9.serveousercontent.com/plant?serveo-skip-browser-warning=true> |
-| Sensor health audit | <https://kongu11345-design.github.io/planttwin-enterprise/sensor-health/> | <https://633a95f806b84c17-103-170-161-9.serveousercontent.com/sensor-health?serveo-skip-browser-warning=true> |
-| Settings (accent colour) | <https://kongu11345-design.github.io/planttwin-enterprise/settings/> | <https://633a95f806b84c17-103-170-161-9.serveousercontent.com/settings?serveo-skip-browser-warning=true> |
-| Landing page | <https://kongu11345-design.github.io/planttwin-enterprise/landing/> | <https://633a95f806b84c17-103-170-161-9.serveousercontent.com/landing?serveo-skip-browser-warning=true> |
-| API docs (Swagger) | - | <https://633a95f806b84c17-103-170-161-9.serveousercontent.com/docs?serveo-skip-browser-warning=true> |
+| Dashboard | <https://kongu11345-design.github.io/planttwin-enterprise/dashboard/> | <https://thanks-jvc-row-useful.trycloudflare.com/dashboard> |
+| Live data (all 34 instruments, 1 Hz) | <https://kongu11345-design.github.io/planttwin-enterprise/live-data/> | <https://thanks-jvc-row-useful.trycloudflare.com/live-data> |
+| 3D Process Simulator | <https://kongu11345-design.github.io/planttwin-enterprise/simulator/> | <https://thanks-jvc-row-useful.trycloudflare.com/simulator> |
+| 3D Plant (material replicas) | <https://kongu11345-design.github.io/planttwin-enterprise/plant/> | <https://thanks-jvc-row-useful.trycloudflare.com/plant> |
+| Sensor health audit | <https://kongu11345-design.github.io/planttwin-enterprise/sensor-health/> | <https://thanks-jvc-row-useful.trycloudflare.com/sensor-health> |
+| Settings (accent colour) | <https://kongu11345-design.github.io/planttwin-enterprise/settings/> | <https://thanks-jvc-row-useful.trycloudflare.com/settings> |
+| Landing page | <https://kongu11345-design.github.io/planttwin-enterprise/landing/> | <https://thanks-jvc-row-useful.trycloudflare.com/landing> |
+| API docs (Swagger) | - | <https://thanks-jvc-row-useful.trycloudflare.com/docs> |
 
 The GitHub Pages demo is a static build with a browser-side 1 Hz telemetry engine and bundled
 API fixtures. It opens and keeps ticking with no backend attached, and connects to the live
 FastAPI backend automatically whenever the tunnel below is reachable (it reads the current
 tunnel URL from gh-pages pi-base.json, which the watchdog updates on every rotation).
 
-The full live backend is public via a Serveo quick tunnel from the operator's machine, last
-verified 2026-12-30 21:17. A resident watchdog (`keep-live.ps1`) restarts the API, the web preview and
+The full live backend is public via a Cloudflare quick tunnel from the operator's machine, last
+verified 2026-12-31 09:32. A resident watchdog (`keep-live.ps1`) restarts the API, the web preview and
 the tunnel if any of them stop, and rewrites this file + the README block + `gh-pages`
 `api-base.json` when the tunnel URL changes. The URL rotates when the tunnel restarts - check
 the README for the current one.
 
 Notes:
 
-- The Serveo free tunnel shows a browser warning page unless the bypass cookie is set. Every tunnel link above carries ?serveo-skip-browser-warning=true, which sets the cookie and redirects to the clean page. If you land on Serveo Browser Warning, click Continue to Site.
 - The tunnel routes to the Vite preview server on port 4173, which proxies `/api/*` to the
   FastAPI process on port 8000 (`preview.proxy` in `apps/web/vite.config.ts`), so the UI
   and the API share one origin.
